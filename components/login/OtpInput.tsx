@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Props = {
   value: string;
@@ -12,7 +12,11 @@ type Props = {
   label: string;
 };
 
-// Six single-digit boxes with paste, backspace and arrow-key support.
+const toCells = (value: string, length: number) =>
+  Array.from({ length }, (_, i) => value[i] ?? "");
+
+// Single-digit boxes. Each box owns its digit, so editing one box never moves
+// the others. Supports paste, backspace and arrow keys.
 export default function OtpInput({
   value,
   onChange,
@@ -23,25 +27,33 @@ export default function OtpInput({
   label,
 }: Props) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
-  const digits = Array.from({ length }, (_, i) => value[i] ?? "");
+  const [cells, setCells] = useState<string[]>(() => toCells(value, length));
+
+  // Follow outside changes (e.g. the parent clears the code after a resend).
+  useEffect(() => {
+    if (value !== cells.join("")) setCells(toCells(value, length));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, length]);
 
   const focusAt = (i: number) => refs.current[Math.max(0, Math.min(length - 1, i))]?.focus();
 
-  const setDigitsFrom = (index: number, input: string) => {
-    const clean = input.replace(/\D/g, "");
-    if (!clean) return;
-    const next = value.padEnd(length, " ").split("");
-    clean
-      .slice(0, length - index)
-      .split("")
-      .forEach((d, k) => (next[index + k] = d));
-    onChange(next.join("").replace(/ /g, "").slice(0, length));
-    focusAt(index + clean.length);
+  const commit = (next: string[]) => {
+    setCells(next);
+    onChange(next.join(""));
+  };
+
+  const fillFrom = (index: number, input: string) => {
+    const digits = input.replace(/\D/g, "").slice(0, length - index);
+    if (!digits) return;
+    const next = [...cells];
+    digits.split("").forEach((d, k) => (next[index + k] = d));
+    commit(next);
+    focusAt(index + digits.length);
   };
 
   return (
     <div role="group" aria-label={label} className="flex justify-center gap-2 sm:gap-3">
-      {digits.map((digit, i) => (
+      {cells.map((digit, i) => (
         <input
           key={i}
           ref={(el) => {
@@ -55,22 +67,41 @@ export default function OtpInput({
           aria-label={`${label} ${i + 1}`}
           aria-invalid={invalid}
           maxLength={length}
-          onChange={(e) => setDigitsFrom(i, e.target.value)}
+          onChange={(e) => {
+            const typed = e.target.value.replace(/\D/g, "");
+            if (!typed) {
+              // Box emptied (e.g. cut or select-all delete): clear only this box.
+              if (digit) commit(cells.map((c, k) => (k === i ? "" : c)));
+              return;
+            }
+            // Typing over a filled box gives "old+new": keep the new digit only.
+            if (typed.length > 1 && digit && typed.startsWith(digit)) {
+              fillFrom(i, typed.slice(digit.length, digit.length + 1));
+            } else {
+              fillFrom(i, typed);
+            }
+          }}
           onPaste={(e) => {
             e.preventDefault();
-            setDigitsFrom(0, e.clipboardData.getData("text"));
+            fillFrom(i, e.clipboardData.getData("text"));
           }}
           onFocus={(e) => e.target.select()}
           onKeyDown={(e) => {
             if (e.key === "Backspace") {
               e.preventDefault();
-              if (digit) onChange(value.slice(0, i) + value.slice(i + 1));
-              else {
-                onChange(value.slice(0, Math.max(0, i - 1)) + value.slice(i));
+              if (digit) {
+                commit(cells.map((c, k) => (k === i ? "" : c)));
+              } else if (i > 0) {
+                commit(cells.map((c, k) => (k === i - 1 ? "" : c)));
                 focusAt(i - 1);
               }
-            } else if (e.key === "ArrowLeft") focusAt(i - 1);
-            else if (e.key === "ArrowRight") focusAt(i + 1);
+            } else if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              focusAt(i - 1);
+            } else if (e.key === "ArrowRight") {
+              e.preventDefault();
+              focusAt(i + 1);
+            }
           }}
           className={`h-12 w-10 sm:h-14 sm:w-14 rounded-md border bg-white text-center text-xl text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#05697F]/40 disabled:opacity-60 ${
             invalid ? "border-red-400" : "border-gray-200"

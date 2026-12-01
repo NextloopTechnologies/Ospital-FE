@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Eye, EyeOff, Info } from "lucide-react";
 import { toast } from "sonner";
-import { login, verifyOtp } from "@/services/auth";
+import { acceptTerms, login, storeSession, verifyOtp } from "@/services/auth";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import OSpitalLogo from "@/components/login/OSpitalLogo";
 import LoginBackdrop from "@/components/login/LoginBackdrop";
@@ -66,7 +66,9 @@ function LoginForm() {
 
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreeAssigned, setAgreeAssigned] = useState(false);
-  const [pendingUserId, setPendingUserId] = useState<string>("");
+  // Held in memory (not saved) until the terms are accepted, so refreshing the
+  // terms screen drops the login instead of letting the user skip it.
+  const [pendingSession, setPendingSession] = useState<any>(null);
 
   // Restore saved preferences (language, remembered email).
   useEffect(() => {
@@ -114,16 +116,20 @@ function LoginForm() {
 
   const finishLogin = (userData) => {
     const userId = String(userData?.user?.id ?? "");
-    const accepted = safeStorage.get(`termsAccepted:${userId}`);
+    // Accepted on the server (follows the user across browsers) or earlier in this browser.
+    const accepted =
+      !!userData?.user?.terms_accepted_at || !!safeStorage.get(`termsAccepted:${userId}`);
     if (remember) safeStorage.set("rememberedEmail", inputs.email.trim());
     else safeStorage.remove("rememberedEmail");
 
     if (!accepted) {
-      setPendingUserId(userId);
+      // No session is saved yet: the user can't reach the app without agreeing.
+      setPendingSession(userData);
       setStep("terms");
       setLoading(false);
       return;
     }
+    storeSession(userData);
     toast.success(t.success);
     router.push("/");
   };
@@ -135,10 +141,10 @@ function LoginForm() {
     setLoading(true);
     setFormError(null);
     try {
-      const userData = await login({
-        email: inputs.email.trim(),
-        password: inputs.password,
-      });
+      const userData = await login(
+        { email: inputs.email.trim(), password: inputs.password },
+        { persist: false }
+      );
       if (userData?.mfa_required) {
         setMfa({ token: userData.mfa_token, method: userData.mfa_method });
         setStep("mfa");
@@ -175,7 +181,7 @@ function LoginForm() {
     setLoading(true);
     setOtpError(null);
     try {
-      const userData = await verifyOtp({ mfa_token: mfa.token, otp });
+      const userData = await verifyOtp({ mfa_token: mfa.token, otp }, { persist: false });
       if (userData?.access_token) finishLogin(userData);
       else {
         setOtpError("wrong");
@@ -188,14 +194,23 @@ function LoginForm() {
     }
   };
 
-  const handleAgree = () => {
-    if (!agreeTerms || !agreeAssigned) return;
-    safeStorage.set(`termsAccepted:${pendingUserId}`, new Date().toISOString());
-    // First-time login: flag the guided onboarding tour to start on the next screen.
-    if (!safeStorage.get(`onboarding:${pendingUserId}`)) {
-      safeStorage.set(`onboarding:${pendingUserId}`, "pending");
-    }
+  const handleAgree = async () => {
+    if (!agreeTerms || !agreeAssigned || !pendingSession) return;
     setLoading(true);
+    const userId = String(pendingSession?.user?.id ?? "");
+    // Only now is the login saved (the request below needs the token).
+    storeSession(pendingSession);
+    try {
+      // Record the acceptance on the server so it follows the user to other browsers.
+      await acceptTerms();
+    } catch (error) {
+      console.warn("Could not record terms acceptance on the server:", error);
+    }
+    safeStorage.set(`termsAccepted:${userId}`, new Date().toISOString());
+    // First-time login: flag the guided onboarding tour to start on the next screen.
+    if (!safeStorage.get(`onboarding:${userId}`)) {
+      safeStorage.set(`onboarding:${userId}`, "pending");
+    }
     toast.success(t.success);
     router.push("/");
   };

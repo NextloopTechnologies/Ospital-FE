@@ -8,7 +8,7 @@ const cookieOptions = () => ({
   secure: typeof window !== "undefined" && window.location.protocol === "https:",
 });
 
-const storeSession = (resData) => {
+export const storeSession = (resData) => {
   Cookies.set("access_token", resData?.access_token, cookieOptions()); // Store in cookie for middleware
   Cookies.set("user_role", resData?.user?.role, cookieOptions()); // UI only; middleware reads the role from the token
 
@@ -18,20 +18,33 @@ const storeSession = (resData) => {
   localStorage.setItem("userRole", resData?.user?.role);
 };
 
-export const login = async (data) => {
+// persist: false returns the API payload without saving the session, so the
+// caller can finish extra steps (e.g. the terms screen) and call storeSession().
+export const login = async (data, { persist = true }: { persist?: boolean } = {}) => {
   const response = await api.post("/auth/login", data);
   const resData = response.data;
   // Remote-access users get a second step; no session is stored until it passes.
   if (resData?.mfa_required) return resData;
-  storeSession(resData);
+  if (persist) storeSession(resData);
   return resData;
 };
 
 // Second step for MFA users. Assumes POST /auth/verify-otp { mfa_token, otp }
 // returns the same payload as /auth/login.
-export const verifyOtp = async (data: { mfa_token?: string; otp: string }) => {
+export const verifyOtp = async (
+  data: { mfa_token?: string; otp: string },
+  { persist = true }: { persist?: boolean } = {}
+) => {
   const response = await api.post("/auth/verify-otp", data);
-  storeSession(response.data);
+  if (persist) storeSession(response.data);
+  return response.data;
+};
+
+// Records the user's acceptance of the terms on the server (needs the session
+// token). Assumed endpoint: POST /auth/accept-terms; the login payload may carry
+// user.terms_accepted_at so acceptance follows the user across browsers.
+export const acceptTerms = async () => {
+  const response = await api.post("/auth/accept-terms");
   return response.data;
 };
 
@@ -58,6 +71,8 @@ export const logout = () => {
   localStorage.removeItem("userId");
   localStorage.removeItem("userRole");
   localStorage.removeItem("hospitalName");
+  // "Remember me" must not leave the last email behind for the next person on a shared PC.
+  localStorage.removeItem("rememberedEmail");
   void clearRuntimeCaches();
 };
 
