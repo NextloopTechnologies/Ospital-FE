@@ -174,6 +174,22 @@ describe("auth service: cookie flags and logout cleanup", () => {
     assert.deepEqual(cookieJar, {});
   });
 
+  it("login with persist: false returns the payload without saving the session", async () => {
+    nextResponse = loginResponse;
+    cookieWrites.length = 0;
+    store.delete("userId");
+    const data = await auth.login({ email: "e", password: "p" }, { persist: false });
+    assert.equal(data.access_token, "tok.en.sig");
+    assert.equal(cookieWrites.length, 0);
+    assert.equal(store.get("userId"), undefined);
+  });
+
+  it("logout clears the remembered email", () => {
+    store.set("rememberedEmail", "a@b.com");
+    auth.logout();
+    assert.equal(store.get("rememberedEmail"), undefined);
+  });
+
   it("logout does not throw when Cache Storage is unavailable", () => {
     const saved = g.window.caches;
     delete g.window.caches;
