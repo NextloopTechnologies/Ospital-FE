@@ -44,6 +44,7 @@
 }
 
 :root {
+  --brand-primary: #00687d;
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);

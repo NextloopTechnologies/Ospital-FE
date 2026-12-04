@@ -1,5 +1,6 @@
 import { StatusType } from "@/types/claims";
 import { STATUS_NAMES } from "@/lib/claimStatus";
+import { buildRoleMenus } from "@/lib/shellNav";
 import {
   dashboardImage,
   claimsImage,
@@ -20,216 +21,18 @@ import {
   patientActive,
 } from "../assets";
 
-// export const navItems = [
-//   {
-//     label: "Dashboard",
-//     path: "/",
-//     icon: dashboardImage,
-//     activeIcon: dashboardActive,
-//   },
-//   {
-//     label: "Claims",
-//     path: "/claims",
-//     icon: claim,
-//     activeIcon: claimActive,
-//   },
-//   {
-//     label: "Patients",
-//     path: "/patients",
-//     icon: patient,
-//     activeIcon: patientActive,
-//   },
-// ];
-
-export const adminNavItems = [
-  {
-    label: "Dashboard",
-    path: "/",
-    icon: dashboardImage,
-    activeIcon: dashboardActive,
-  },
-  { label: "Claims", path: "/claims", icon: claim, activeIcon: claimActive },
-  {
-    label: "Patients",
-    path: "/patients",
-    icon: patient,
-    activeIcon: patientActive,
-  },
-  {
-    label: "Settlements",
-    path: "/settlements",
-    icon: claim,
-    activeIcon: claimActive,
-  },
-  {
-    label: "Manager Chat",
-    path: "/manager-chat",
-    icon: patient,
-    activeIcon: patientActive,
-  },
-  { label: "User", path: "/user", icon: patient, activeIcon: patientActive },
+// One list of menu entries; "roles" says who sees each one. The sidebar reads navItems (built below),
+// so adding or hiding an entry for a role is a one-line change here.
+const NAV_ENTRIES = [
+  { label: "Dashboard", path: "/", icon: dashboardImage, activeIcon: dashboardActive, roles: ["HOSPITAL", "HOSPITAL_MANAGER", "SUPER_ADMIN", "ADMIN"] },
+  { label: "Claims", path: "/claims", icon: claim, activeIcon: claimActive, roles: ["HOSPITAL", "HOSPITAL_MANAGER", "SUPER_ADMIN", "ADMIN"] },
+  { label: "Patients", path: "/patients", icon: patient, activeIcon: patientActive, roles: ["HOSPITAL", "HOSPITAL_MANAGER", "SUPER_ADMIN", "ADMIN"] },
+  { label: "Settlements", path: "/settlements", icon: claim, activeIcon: claimActive, roles: ["SUPER_ADMIN", "ADMIN"] },
+  { label: "Manager Chat", path: "/manager-chat", icon: patient, activeIcon: patientActive, roles: ["HOSPITAL_MANAGER", "SUPER_ADMIN", "ADMIN"] },
+  { label: "User", path: "/user", icon: patient, activeIcon: patientActive, roles: ["SUPER_ADMIN", "ADMIN"] },
 ];
 
-export const hospitalNavItems = [
-  {
-    label: "Dashboard",
-    path: "/",
-    icon: dashboardImage,
-    activeIcon: dashboardActive,
-  },
-  { label: "Claims", path: "/claims", icon: claim, activeIcon: claimActive },
-  {
-    label: "Patients",
-    path: "/patients",
-    icon: patient,
-    activeIcon: patientActive,
-  },
-];
-
-export const navItems = [
-  {
-    role: "HOSPITAL",
-    menu: [
-      {
-        label: "Dashboard",
-        path: "/",
-        icon: dashboardImage,
-        activeIcon: dashboardActive,
-      },
-      {
-        label: "Claims",
-        path: "/claims",
-        icon: claim,
-        activeIcon: claimActive,
-      },
-      {
-        label: "Patients",
-        path: "/patients",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-    ],
-  },
-  {
-    role: "HOSPITAL_MANAGER",
-    menu: [
-      {
-        label: "Dashboard",
-        path: "/",
-        icon: dashboardImage,
-        activeIcon: dashboardActive,
-      },
-      {
-        label: "Claims",
-        path: "/claims",
-        icon: claim,
-        activeIcon: claimActive,
-      },
-      {
-        label: "Patients",
-        path: "/patients",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-
-      {
-        label: "Manager Chat",
-        path: "/manager-chat",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-      // {
-      //   label: "User",
-      //   path: "/user",
-      //   icon: patient,
-      //   activeIcon: patientActive,
-      // },
-    ],
-  },
-  {
-    role: "SUPER_ADMIN",
-    menu: [
-      {
-        label: "Dashboard",
-        path: "/",
-        icon: dashboardImage,
-        activeIcon: dashboardActive,
-      },
-      {
-        label: "Claims",
-        path: "/claims",
-        icon: claim,
-        activeIcon: claimActive,
-      },
-      {
-        label: "Patients",
-        path: "/patients",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-      {
-        label: "Settlements",
-        path: "/settlements",
-        icon: claim,
-        activeIcon: claimActive,
-      },
-      {
-        label: "Manager Chat",
-        path: "/manager-chat",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-      {
-        label: "User",
-        path: "/user",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-    ],
-  },
-
-  {
-    role: "ADMIN",
-    menu: [
-      {
-        label: "Dashboard",
-        path: "/",
-        icon: dashboardImage,
-        activeIcon: dashboardActive,
-      },
-      {
-        label: "Claims",
-        path: "/claims",
-        icon: claim,
-        activeIcon: claimActive,
-      },
-      {
-        label: "Patients",
-        path: "/patients",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-      {
-        label: "Settlements",
-        path: "/settlements",
-        icon: claim,
-        activeIcon: claimActive,
-      },
-      {
-        label: "Manager Chat",
-        path: "/manager-chat",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-      {
-        label: "User",
-        path: "/user",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-    ],
-  },
-];
+export const navItems = buildRoleMenus(NAV_ENTRIES, ["HOSPITAL", "HOSPITAL_MANAGER", "SUPER_ADMIN", "ADMIN"]);
 
 // display order; names and transitions live in lib/claimStatus
 export const statusOptions = [

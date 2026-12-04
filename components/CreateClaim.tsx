@@ -1,7 +1,6 @@
 "use client";
 
 import FileDrag from "@/components/FileDrag";
-import SidebarLayout from "@/components/SidebarLayout";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";

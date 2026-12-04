@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import Cookies from "js-cookie";
-import SidebarLayout from "@/components/SidebarLayout";
+import { useHospital } from "@/components/shell/HospitalProvider";
 import { getDashboardByDate } from "@/services/dashboard";
 import AdminDashboard from "@/components/AdminDashboard";
 import { ChartNoAxesColumnIncreasing } from "lucide-react";
@@ -21,12 +21,9 @@ const Dashboard = () => {
 
     return { from, to };
   });
-  const [selectHospital, setSelectHospital] = useState(" ");
-  const handleHospitalChange = (value: string) => {
-    setSelectHospital(value);
-  };
 
   const roles = Cookies.get("user_role")?.split(",") || []; // supports multiple roles
+  const { hospitalId, ready: hospitalReady } = useHospital(); // chosen in the shell header
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -39,7 +36,7 @@ const Dashboard = () => {
       const res = await getDashboardByDate(
         dateRange.from,
         dateRange.to,
-        selectHospital
+        hospitalId
       );
       if (res?.status === 200) {
         setDashboardData(res.data);
@@ -50,8 +47,9 @@ const Dashboard = () => {
   };
 
   useEffect(() => {
+    if (!hospitalReady) return;
     fetchDashboardData();
-  }, [dateRange, selectHospital]);
+  }, [dateRange, hospitalId, hospitalReady]);
   const hospitalStatCardData = [
     {
       value: (dashboardData.averageSettlementPercentage ?? 0) + '%',
@@ -82,8 +80,8 @@ const Dashboard = () => {
   ];
 
   return (
-    <SidebarLayout>
-      <div className="relative  p-6 space-y-6 h-[calc(100vh-100px)] overflow-y-scroll">
+    <>
+      <div className="relative p-4 md:p-5 space-y-6">
         {(roles?.includes("ADMIN") || roles?.includes("SUPER_ADMIN")) && (
           <AdminDashboard
             dashboardData={dashboardData}
@@ -91,10 +89,7 @@ const Dashboard = () => {
             dateRange={dateRange}
             setDateRange={setDateRange}
             statCardData={adminStatCardData}
-            hospitalFilter={true}
             roles={roles}
-            handleHospitalChange={handleHospitalChange}
-            selectHospital={selectHospital}
           />
         )}
         {(roles?.includes("HOSPITAL") ||
@@ -109,7 +104,7 @@ const Dashboard = () => {
           />
         )}
       </div>
-    </SidebarLayout>
+    </>
   );
 };
 

@@ -30,7 +30,11 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { MultiSelect } from "./MultiSelect";
 import Link from "next/link";
-import { statusOptions } from "@/constants/menu";
+import { INSURANCE_COMPANIES, statusOptions } from "@/constants/menu";
+import { StatusPill } from "@/components/StatusPill";
+import { TablePagination } from "@/components/TablePagination";
+import { SearchInput } from "@/components/SearchInput";
+import { FilterSelect } from "@/components/FilterSelect";
 import DeletePopup from "./DeletePopup";
 import { StatusType } from "@/types/claims";
 import { format } from "date-fns";
@@ -107,7 +111,12 @@ export function DataTable({
   setClaims,
   users,
   commentsCountMap,
+  totalItems,
+  pageSize = 10,
 }: {
+  /** total number of claims, for the "Showing 1–8 of N" footer */
+  totalItems?: number;
+  pageSize?: number;
   roles?: string[];
   data: DATA[];
   sortByClaim: any;
@@ -125,6 +134,7 @@ export function DataTable({
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
+  const [selectedPayer, setSelectedPayer] = useState("");
   const router = useRouter();
   const [isClaimAssigned, setIsClaimAssigned] = useState<boolean>(false);
   // hospitals and admins work a claim from Edit (form + chat + workflow); managers and super-admins use View
@@ -305,6 +315,11 @@ export function DataTable({
   }, [selectedStatuses]);
 
   useEffect(() => {
+    setPage(1);
+    getSearchData(selectedPayer, "insuranceCompany");
+  }, [selectedPayer]);
+
+  useEffect(() => {
     if (selectedDate || selectedDate == undefined) {
       setPage(1);
       getSearchData(selectedDate, "selectedDate");
@@ -325,35 +340,34 @@ export function DataTable({
   const thStyle = {
     position: "sticky" as const,
     top: 0,
-    backgroundColor: "#3E79D6",
+    backgroundColor: "var(--brand-primary)",
     color: "white",
     zIndex: 10,
   };
 
   return (
-    <div className="min-h-[calc(100vh-75px)] p-4">
+    <div className="p-4 md:p-5">
       {/* Top bar */}
-      <div className="flex flex-wrap gap-4 justify-between items-center mb-4">
-        <div className="flex gap-2 md:flex-wrap">
-          <div className="relative">
-            <Input
-              placeholder="Search here"
-              className="pl-10 w-[180px] md:w-56 bg-white rounded-4xl"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-            <span className="absolute left-3 top-2.5 text-[#3E79D6]">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-                <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85zm-5.242 1.656a5 5 0 1 1 0-10 5 5 0 0 1 0 10z" />
-              </svg>
-            </span>
-          </div>
+      <div className="flex flex-wrap gap-3 justify-between items-center mb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchInput
+            value={searchTerm}
+            onChange={setSearchTerm}
+            placeholder="Search patient, claim ID or payer…"
+          />
           <MultiSelect
             mode="multi"
             selectedStatuses={selectedStatuses}
             status={statusOptions}
             toggleStatus={toggleStatus}
             setSelectedStatuses={setSelectedStatuses}
+          />
+          <FilterSelect
+            value={selectedPayer}
+            onChange={setSelectedPayer}
+            options={INSURANCE_COMPANIES.map((name) => ({ value: name, label: name }))}
+            allLabel="Payer: All"
+            ariaLabel="Filter by payer"
           />
           <div>
             <DatePicker date={selectedDate} onChange={setSelectedDate} disableFuture />
@@ -366,61 +380,54 @@ export function DataTable({
         </div>
         <div className="flex gap-2 items-center">
           <Button
-            onClick={() => exportClaimsToExcel(data)}
-            className="bg-green-600 hover:bg-green-700 text-white rounded-sm hidden md:flex cursor-pointer"
-          >
-            <Download className="mr-2 h-4 w-4" /> Download Excel
-          </Button>
-          <Download
-            onClick={() => exportClaimsToExcel(data)}
-            className="mr-2 h-4 w-4 text-green-600 block md:hidden cursor-pointer"
-          />
-          <Button
             onClick={() => router.push("/newClaim")}
-            className="bg-[#3E79D6] hover:bg-[#3E79D6] text-white rounded-sm hidden md:flex cursor-pointer"
+            className="bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/90 text-white rounded-lg cursor-pointer"
           >
-            <Plus className="mr-2 h-4 w-4" /> New Claim
+            <Plus className="mr-1 h-4 w-4" /> New Claim
           </Button>
-          <Plus onClick={() => router.push("/newClaim")} className="mr-2 h-4 w-4 block md:hidden cursor-pointer" />
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Download Excel"
+            title="Download Excel"
+            onClick={() => exportClaimsToExcel(data)}
+            className="rounded-lg cursor-pointer"
+          >
+            <Download className="h-4 w-4 text-gray-700" />
+          </Button>
         </div>
       </div>
 
       {/* Table */}
-      <div
-        className="rounded-sm bg-white border"
-        style={{
-          height: "calc(100vh - 210px)",
-          overflowY: "auto",
-          overflowX: "scroll",
-        }}
-      >
+      <div className="overflow-x-auto rounded-xl border bg-white">
         <table className="min-w-full border-collapse">
           <thead>
             <tr>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">
                 Patient Name
               </th>
               {(roles?.includes(UserRole.ADMIN) || roles?.includes(UserRole.SUPER_ADMIN)) && (
-                <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">
+                <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">
                   Hospital Name
                 </th>
               )}
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Claim ID</th>
-              {/* <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Description</th> */}
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Status</th>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">TAT Clock</th>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Updated Date</th>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Admission Date</th>
-              {/* <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Discharge Date</th> */}
-              {/* <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Created Date</th> */}
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Diagnosis</th>
-              {/* <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Provisional Amount</th> */}
-              {/* <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Dr. Name</th> */}
-              {/* <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Pre-Auth Status</th> */}
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Claim ID</th>
+              {/* <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Description</th> */}
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Status</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">TAT Clock</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Created Date</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Updated Date</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Admission Date</th>
+              {/* <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Discharge Date</th> */}
+              {/* <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Created Date</th> */}
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Diagnosis</th>
+              {/* <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Provisional Amount</th> */}
+              {/* <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Dr. Name</th> */}
+              {/* <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Pre-Auth Status</th> */}
               {(roles?.includes(UserRole.ADMIN) || roles?.includes(UserRole.SUPER_ADMIN)) && (
-                <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Assignee</th>
+                <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Assignee</th>
               )}
-              <th style={thStyle} className="border py-2 px-3 text-center text-sm font-normal whitespace-nowrap">Action</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-center text-sm font-semibold whitespace-nowrap">Action</th>
            
             </tr>
           </thead>
@@ -428,15 +435,15 @@ export function DataTable({
             {data?.length
               ? data.map((row, index) => (
                   <tr key={index} {...singleActionRow(rowOpenAction(row), "hover:bg-gray-50")}>
-                    <td className="border py-2 px-3 text-sm">{row?.patient.name}</td>
+                    <td className="border-b py-3 px-2.5 text-sm font-semibold text-gray-900">{row?.patient.name}</td>
                     {(roles?.includes(UserRole.ADMIN) || roles?.includes(UserRole.SUPER_ADMIN)) && (
-                      <td className="border py-2 px-3 text-sm">{row?.patient?.hospital?.name || "---"}</td>
+                      <td className="border-b py-3 px-2.5 text-sm">{row?.patient?.hospital?.name || "---"}</td>
                     )}
-                    <td className="border py-2 px-3 text-sm min-w-[120px]">{row?.refNumber}</td>
+                    <td className="border-b py-3 px-2.5 text-sm">{row?.refNumber}</td>
                     {/* <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <td className="border py-2 px-3 text-sm min-w-[200px] cursor-pointer">
+                          <td className="border-b py-3 px-2.5 text-sm min-w-[200px] cursor-pointer">
                             <span className="truncate block max-w-[200px]">
                               {row?.description?.length > 30
                                 ? row?.description.slice(0, 30) + "..."
@@ -449,8 +456,10 @@ export function DataTable({
                         </TooltipContent>
                       </Tooltip>
                     </TooltipProvider> */}
-                    <td className="border py-2 px-3 text-sm whitespace-nowrap">{STATUS_LABELS[row.status]}</td>
-                    <td className="border py-2 px-3 text-sm whitespace-nowrap">
+                    <td className="border-b py-3 px-2.5 text-sm whitespace-nowrap">
+                      <StatusPill status={row.status} />
+                    </td>
+                    <td className="border-b py-3 px-2.5 text-sm whitespace-nowrap">
                       {(() => {
                         const tat = getTATStatus(row.status, row.updatedAt);
                         return (
@@ -460,16 +469,17 @@ export function DataTable({
                         );
                       })()}
                     </td>
-                    <td className="border py-2 px-3 text-sm whitespace-nowrap">{format(new Date(row.updatedAt), "yyyy/MM/dd")}</td>
-                    <td className="border py-2 px-3 text-sm whitespace-nowrap">{row?.dateOfAdmission ? format(new Date(row.dateOfAdmission), "yyyy/MM/dd") : "---"}</td>
-                    {/* <td className="border py-2 px-3 text-sm whitespace-nowrap">{row?.dateOfDischarge ? format(new Date(row.dateOfDischarge), "yyyy/MM/dd") : "---"}</td> */}
-                    {/* <td className="border py-2 px-3 text-sm whitespace-nowrap">{format(new Date(row.createdAt), "yyyy/MM/dd")}</td> */}
-                    <td className="border py-2 px-3 text-sm whitespace-nowrap">{row?.diagnosis || "---"}</td>
-                    {/* <td className="border py-2 px-3 text-sm whitespace-nowrap">{row?.provisionalAmount || "---"}</td> */}
-                    {/* <td className="border py-2 px-3 text-sm">{row?.doctorName}</td> */}
-                    {/* <td className="border py-2 px-3 text-sm">{row?.isPreAuth ? "True" : "False"}</td> */}
+                    <td className="border-b py-3 px-2.5 text-sm whitespace-nowrap">{format(new Date(row.createdAt), "yyyy/MM/dd")}</td>
+                    <td className="border-b py-3 px-2.5 text-sm whitespace-nowrap">{format(new Date(row.updatedAt), "yyyy/MM/dd")}</td>
+                    <td className="border-b py-3 px-2.5 text-sm whitespace-nowrap">{row?.dateOfAdmission ? format(new Date(row.dateOfAdmission), "yyyy/MM/dd") : "---"}</td>
+                    {/* <td className="border-b py-3 px-2.5 text-sm whitespace-nowrap">{row?.dateOfDischarge ? format(new Date(row.dateOfDischarge), "yyyy/MM/dd") : "---"}</td> */}
+                    {/* <td className="border-b py-3 px-2.5 text-sm whitespace-nowrap">{format(new Date(row.createdAt), "yyyy/MM/dd")}</td> */}
+                    <td className="border-b py-3 px-2.5 text-sm whitespace-nowrap">{row?.diagnosis || "---"}</td>
+                    {/* <td className="border-b py-3 px-2.5 text-sm whitespace-nowrap">{row?.provisionalAmount || "---"}</td> */}
+                    {/* <td className="border-b py-3 px-2.5 text-sm">{row?.doctorName}</td> */}
+                    {/* <td className="border-b py-3 px-2.5 text-sm">{row?.isPreAuth ? "True" : "False"}</td> */}
                     {(roles?.includes(UserRole.ADMIN) || roles?.includes(UserRole.SUPER_ADMIN)) && (
-                      <td className="border py-2 px-3 text-sm">
+                      <td className="border-b py-3 px-2.5 text-sm">
                         <AssigneeDropdown
                           claimId={row?.refNumber}
                           currentAssignee={row?.assignee?.id}
@@ -490,12 +500,12 @@ export function DataTable({
                         />
                       </td>
                     )}
-                    <td className="border py-2 px-3 text-sm">
+                    <td className="border-b py-3 px-2.5 text-sm">
                       <div className="flex gap-2 text-muted-foreground items-center justify-center">
                         {canEditClaims && (
                           <Link
                             href={`/newClaim/${row?.refNumber}`}
-                            className="relative inline-flex p-2"
+                            className="relative inline-flex rounded-md border p-1.5"
                             aria-label={`Edit claim ${row?.refNumber}`}
                             onClick={(event) => {
                               event.preventDefault();
@@ -520,10 +530,11 @@ export function DataTable({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="relative"
+                            aria-label={`View claim ${row?.refNumber}`}
+                            className="relative size-8 rounded-md border"
                             onClick={() => openClaimForView(row)}
                           >
-                            <Eye size={20} className="text-[#3E79D6]" />
+                            <Eye size={16} className="text-gray-700" />
                             {commentsCountMap[row?.id] > 0 && (
                               <span className="absolute top-0 right-0 bg-red-500 text-white text-[10px] w-4 h-4 flex items-center justify-center rounded-full">
                                 {commentsCountMap[row?.id]}
@@ -539,30 +550,21 @@ export function DataTable({
           </tbody>
         </table>
         {data?.length == 0 && (
-          <div className="text-center w-full flex justify-center items-center" style={{ height: "calc(100% - 50px)" }}>
+          <div className="text-center w-full flex justify-center items-center py-16">
             No record found
           </div>
         )}
       </div>
 
       {/* Pagination */}
-      <div className="flex justify-between items-center mt-4">
-        <button
-          onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
-          disabled={page <= 1}
-          className="px-4 py-1 text-sm bg-gray-200 rounded disabled:opacity-50"
-        >
-          Previous
-        </button>
-        <span className="text-sm">Page {page} of {totalPages}</span>
-        <button
-          onClick={() => setPage((prev) => prev + 1)}
-          disabled={page >= total}
-          className="px-4 py-1 text-sm bg-gray-200 rounded disabled:opacity-50"
-        >
-          Next
-        </button>
-      </div>
+      <TablePagination
+        page={page}
+        totalPages={totalPages}
+        setPage={setPage}
+        totalItems={totalItems}
+        pageSize={pageSize}
+        shown={data?.length ?? 0}
+      />
     </div>
   );
 }

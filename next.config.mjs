@@ -66,6 +66,8 @@ const securityHeaders = [
 const nextConfig = withPWA({
   reactStrictMode: true,
   poweredByHeader: false,
+  // dev-only: keep Next's "N" badge off the sidebar profile card
+  devIndicators: { position: "bottom-right" },
   turbopack: {},
 
   async headers() {

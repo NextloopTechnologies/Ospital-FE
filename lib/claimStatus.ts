@@ -41,3 +41,20 @@ export function statusChoices(current: string): StatusType[] {
   if (!(current in NEXT_STATUSES)) return [];
   return [current as StatusType, ...NEXT_STATUSES[current as StatusType]];
 }
+
+/** Pill colours for the claims table: dot + background + text. */
+export const STATUS_PILL: Record<StatusType, { dot: string; pill: string }> = {
+  [StatusType.DRAFT]: { dot: "bg-gray-500", pill: "bg-gray-100 text-gray-700" },
+  [StatusType.PENDING]: { dot: "bg-amber-500", pill: "bg-amber-50 text-amber-800" },
+  [StatusType.SENT_TO_TPA]: { dot: "bg-amber-500", pill: "bg-amber-50 text-amber-800" },
+  [StatusType.APPROVED]: { dot: "bg-green-600", pill: "bg-green-50 text-green-800" },
+  [StatusType.QUERIED]: { dot: "bg-amber-500", pill: "bg-amber-50 text-amber-800" },
+  [StatusType.QUERY_REPLY_SENT]: { dot: "bg-blue-600", pill: "bg-blue-50 text-blue-800" },
+  [StatusType.ENHANCEMENT]: { dot: "bg-blue-600", pill: "bg-blue-50 text-blue-800" },
+  [StatusType.DENIED]: { dot: "bg-red-600", pill: "bg-red-50 text-red-800" },
+  [StatusType.DISCHARGE_INITIATED]: { dot: "bg-amber-500", pill: "bg-amber-50 text-amber-800" },
+  [StatusType.DISCHARGE_SENT]: { dot: "bg-amber-500", pill: "bg-amber-50 text-amber-800" },
+  [StatusType.DISCHARGED]: { dot: "bg-green-600", pill: "bg-green-50 text-green-800" },
+  [StatusType.SETTLEMENT_INITIATED]: { dot: "bg-blue-600", pill: "bg-blue-50 text-blue-800" },
+  [StatusType.SETTLED]: { dot: "bg-green-600", pill: "bg-green-50 text-green-800" },
+};
