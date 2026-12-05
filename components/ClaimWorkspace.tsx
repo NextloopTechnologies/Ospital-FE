@@ -316,7 +316,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
 
   return (
     <>
-      <div className="p-6 h-[calc(100vh-80px)] overflow-y-scroll">
+      <div className="p-4 md:p-5">
         <div className="flex justify-between gap-x-3 items-center mb-4">
           <div className="flex justify-start gap-x-3 items-center">
             <h2 className="text-xl font-semibold">{claims?.patient?.name}</h2>

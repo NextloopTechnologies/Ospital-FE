@@ -42,6 +42,10 @@ import { format } from "date-fns";
 import { STATUS_LABELS, filterTabsByData, statusMaxIndexMap } from "@/lib/utils";
 import { UserRole } from "@/types/comments";
 import { getClaimsById } from "@/services/claims";
+import { StatusPill } from "@/components/StatusPill";
+import { TablePagination } from "@/components/TablePagination";
+import { SearchInput } from "@/components/SearchInput";
+import { ROW_ICON_BUTTON } from "@/lib/tableStyles";
 
 
 const allTabLabels = [
@@ -87,7 +91,12 @@ export function SettledDataTable({
   getSearchData,
   initialSearchTerm = "",
   roles,
+  totalItems,
+  pageSize = 10,
 }: {
+  /** total number of settled claims, for the "Showing 1–8 of N" footer */
+  totalItems?: number;
+  pageSize?: number;
   roles?: string[];
   data: DATA[];
   sortByClaim: any;
@@ -133,7 +142,7 @@ export function SettledDataTable({
   const thStyle = {
     position: "sticky" as const,
     top: 0,
-    backgroundColor: "#3E79D6",
+    backgroundColor: "var(--brand-primary)",
     color: "white",
     zIndex: 10,
   };
@@ -155,80 +164,53 @@ export function SettledDataTable({
   };
 
   return (
-    <div className="min-h-[calc(100vh-75px)] p-4">
+    <div className="p-4 md:p-5">
       {/* Top bar */}
-      <div className="flex flex-wrap gap-4 justify-between items-center mb-4">
-        <div className="flex gap-2 md:flex-wrap">
-          <div className="relative">
-            <Input
-              placeholder="Search here"
-              className="pl-10 w-[180px] md:w-56 bg-white rounded-4xl"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-            <span className="absolute left-3 top-2.5 text-[#3E79D6]">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-                <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85zm-5.242 1.656a5 5 0 1 1 0-10 5 5 0 0 1 0 10z" />
-              </svg>
-            </span>
-          </div>
-        </div>
-        <>
-          <Button
-            onClick={() => router.push("/newClaim")}
-            className="bg-[#3E79D6] hover:bg-[#3E79D6] text-white rounded-sm hidden md:flex cursor-pointer"
-          >
-            <Plus className="mr-2 h-4 w-4" /> New Claim
-          </Button>
-          <Plus
-            onClick={() => router.push("/newClaim")}
-            className="mr-2 h-4 w-4 block md:hidden cursor-pointer"
-          />
-        </>
+      <div className="flex flex-wrap gap-3 justify-between items-center mb-4">
+        <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search patient, claim ID or payer…" />
+        <Button
+          onClick={() => router.push("/newClaim")}
+          className="bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/90 text-white rounded-lg cursor-pointer"
+        >
+          <Plus className="mr-1 h-4 w-4" /> New Claim
+        </Button>
       </div>
 
-      {/*  Table container — exactly like DataTable */}
-      <div
-        className="rounded-sm bg-white border"
-        style={{
-          height: "calc(100vh - 210px)",
-          overflowY: "auto",
-          overflowX: "scroll",
-        }}
-      >
+      {/* Table container, same look as the claims table */}
+      <div className="overflow-x-auto rounded-xl border bg-white">
         <table className="min-w-full border-collapse">
           <thead>
             <tr>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Patient Name</th>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Claim ID</th>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Hospital Name</th>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Description</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Patient Name</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Claim ID</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Hospital Name</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Description</th>
               {(!roles?.includes(UserRole.ADMIN) || !roles?.includes(UserRole.SUPER_ADMIN)) && (
-                <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Status</th>
+                <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Status</th>
               )}
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Updated Date</th>
-              {/* <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Dr. Name</th> */}
-              {/* <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Pre-Auth Status</th> */}
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Updated Date</th>
+              {/* <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Dr. Name</th> */}
+              {/* <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Pre-Auth Status</th> */}
               {(roles?.includes(UserRole.ADMIN) || roles?.includes(UserRole.SUPER_ADMIN)) && (
-                <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Assignee</th> 
+                <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Assignee</th> 
               )}
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Total Bill</th>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Total Approval</th>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Total Settled Amount</th>
-              <th style={thStyle} className="border py-2 px-3 text-center text-sm font-normal whitespace-nowrap">Action</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Total Bill</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Total Approval</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap">Total Settled Amount</th>
+              <th style={thStyle} className="border-b py-3 px-2.5 text-center text-sm font-semibold whitespace-nowrap">Action</th>
             </tr>
           </thead>
           <tbody className="bg-white">
             {data?.length
               ? data.map((row, index) => (
                   <tr key={index + "_" + row?.patient?.name} className="hover:bg-gray-50">
-                    <td className="border py-2 px-3 text-sm">{row?.patient?.name}</td>
-                    <td className="border py-2 px-3 text-sm min-w-[120px]">{row?.refNumber}</td>
-                    <td className="border py-2 px-3 text-sm min-w-[120px]">{row?.patient?.hospital?.name}</td>
+                    <td className="border-b py-3 px-2.5 text-sm">{row?.patient?.name}</td>
+                    <td className="border-b py-3 px-2.5 text-sm">{row?.refNumber}</td>
+                    <td className="border-b py-3 px-2.5 text-sm">{row?.patient?.hospital?.name}</td>
                     <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <td className="border py-2 px-3 text-sm min-w-[200px] cursor-pointer">
+                          <td className="border-b py-3 px-2.5 text-sm min-w-[200px] cursor-pointer">
                             <span className="truncate block max-w-[200px]">
                               {row?.description?.length > 30
                                 ? row?.description.slice(0, 30) + "..."
@@ -242,29 +224,31 @@ export function SettledDataTable({
                       </Tooltip>
                     </TooltipProvider>
                     {(!roles?.includes(UserRole.ADMIN) || !roles?.includes(UserRole.SUPER_ADMIN)) && (
-                      <td className="border py-2 px-3 text-sm whitespace-nowrap">{STATUS_LABELS[row.status]}</td>
+                      <td className="border-b py-3 px-2.5 text-sm whitespace-nowrap"><StatusPill status={row.status} /></td>
                     )}
-                    <td className="border py-2 px-3 text-sm whitespace-nowrap">
+                    <td className="border-b py-3 px-2.5 text-sm whitespace-nowrap">
                       {format(new Date(row?.updatedSettlementDate), "yyyy/MM/dd")}
                     </td>
-                    {/* <td className="border py-2 px-3 text-sm">{row?.doctorName}</td> */}
-                    {/* <td className="border py-2 px-3 text-sm">{row?.isPreAuth ? "True" : "False"}</td> */}
+                    {/* <td className="border-b py-3 px-2.5 text-sm">{row?.doctorName}</td> */}
+                    {/* <td className="border-b py-3 px-2.5 text-sm">{row?.isPreAuth ? "True" : "False"}</td> */}
                     {(roles?.includes(UserRole.ADMIN) || roles?.includes(UserRole.SUPER_ADMIN)) && (
-                      <td className="border py-2 px-3 text-sm">{row?.assignee?.name || "---"}</td>
+                      <td className="border-b py-3 px-2.5 text-sm">{row?.assignee?.name || "---"}</td>
                     )}
-                    <td className="border py-2 px-3 text-sm">{row?.totalBill}</td>
-                    <td className="border py-2 px-3 text-sm">{row?.totalApproval}</td>
-                    <td className="border py-2 px-3 text-sm">{row?.settlementAmount}</td>
-                    <td className="border py-2 px-3 text-sm">
+                    <td className="border-b py-3 px-2.5 text-sm">{row?.totalBill}</td>
+                    <td className="border-b py-3 px-2.5 text-sm">{row?.totalApproval}</td>
+                    <td className="border-b py-3 px-2.5 text-sm">{row?.settlementAmount}</td>
+                    <td className="border-b py-3 px-2.5 text-sm">
                       <div className="flex gap-2 text-muted-foreground items-center justify-center">
                         {!roles?.includes(UserRole.ADMIN) && (
-                          <Link href={`/newClaim/${row?.refNumber}`}>
+                          <Link href={`/newClaim/${row?.refNumber}`} aria-label={`Edit claim ${row?.refNumber}`} className={ROW_ICON_BUTTON}>
                             <Pencil className="w-4 h-4 hover:text-green-600 cursor-pointer" />
                           </Link>
                         )}
                         {row?.status !== StatusType.DRAFT && (
                           roles?.includes(UserRole.ADMIN) ? (
                             <button
+                              aria-label={`View claim ${row?.refNumber}`}
+                              className={ROW_ICON_BUTTON}
                               onClick={async () => {
                                 const tabIndex = await getSettlementTabIndex(row?.refNumber);
                                 router.push(`/claims/${row?.refNumber}?showStatus=true&tab=${tabIndex}`);
@@ -273,7 +257,7 @@ export function SettledDataTable({
                               <Eye className="w-4 h-4 hover:text-blue-600 cursor-pointer" />
                             </button>
                           ) : (
-                            <Link href={`/claims/${row?.refNumber}`}>
+                            <Link href={`/claims/${row?.refNumber}`} aria-label={`View claim ${row?.refNumber}`} className={ROW_ICON_BUTTON}>
                               <Eye className="w-4 h-4 hover:text-blue-600 cursor-pointer" />
                             </Link>
                           )
@@ -286,30 +270,22 @@ export function SettledDataTable({
           </tbody>
         </table>
         {data?.length === 0 && (
-          <div className="text-center w-full flex justify-center items-center" style={{ height: "calc(100% - 50px)" }}>
+          <div className="text-center w-full flex justify-center items-center py-16">
             No record found
           </div>
         )}
       </div>
 
       {/* Pagination */}
-      <div className="flex justify-between items-center mt-4">
-        <button
-          onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
-          disabled={page <= 1}
-          className="px-4 py-1 text-sm bg-gray-200 rounded disabled:opacity-50"
-        >
-          Previous
-        </button>
-        <span className="text-sm">Page {page} of {totalPages}</span>
-        <button
-          onClick={() => setPage((prev) => prev + 1)}
-          disabled={page >= total}
-          className="px-4 py-1 text-sm bg-gray-200 rounded disabled:opacity-50"
-        >
-          Next
-        </button>
-      </div>
+      <TablePagination
+        page={page}
+        totalPages={totalPages}
+        setPage={setPage}
+        totalItems={totalItems}
+        pageSize={pageSize}
+        shown={data?.length ?? 0}
+        noun="settlements"
+      />
     </div>
   );
 }

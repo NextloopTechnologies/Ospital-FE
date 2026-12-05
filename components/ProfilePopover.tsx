@@ -18,6 +18,8 @@ interface UserPopoverProps {
   loggedInUserName: string;
   setOpenEditProfile: any;
   roles?: string;
+  /** Replaces the default button when the caller supplies its own (e.g. the sidebar user card). */
+  trigger?: React.ReactNode;
   profileData?: [
     {
       hospitalName?: string;
@@ -39,6 +41,7 @@ export const ProfilePopover: React.FC<UserPopoverProps> = ({
   loggedInUserName,
   setOpenEditProfile,
   roles,
+  trigger,
 }) => {
   const [openProfile, setOpenProfile] = useState(false);
 
@@ -54,6 +57,7 @@ export const ProfilePopover: React.FC<UserPopoverProps> = ({
   return (
     <Popover open={openProfile} onOpenChange={setOpenProfile}>
       <PopoverTrigger asChild>
+        {trigger ?? (
         <Button variant="ghost" className=" items-center gap-2 px-2">
           <span className="w-10 h-10 flex justify-center items-center  ">
             {profileData?.[0]?.profileUrl ? (
@@ -75,8 +79,9 @@ export const ProfilePopover: React.FC<UserPopoverProps> = ({
             className={`w-4 h-4 ${openProfile ? "rotate-180" : "rotate-0"}`}
           />
         </Button>
+        )}
       </PopoverTrigger>
-      <PopoverContent side="top" align="end" className="w-40 rounded-none p-2">
+      <PopoverContent side="top" align="end" className="w-60 rounded-xl p-3">
         <div className=" items-start gap-4">
           <div className="flex flex-col items-center">
             {profileData?.[0]?.profileUrl != null ? (
