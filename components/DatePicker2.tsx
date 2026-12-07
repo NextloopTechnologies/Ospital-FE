@@ -39,12 +39,12 @@ export function DatePicker2({
         <Button
           variant="outline"
           className={cn(
-            "w-full justify-start text-left font-normal bg-[#F2F7FC] text-sm text-black border border-input hover:bg-[#e8f0fb]",
+            "w-full justify-start text-left font-normal bg-background text-sm text-foreground border border-input hover:bg-accent",
             !date && "text-muted-foreground",
             className
           )}
         >
-          <CalendarIcon className="mr-2 h-4 w-4 text-[#3E79D6] shrink-0" />
+          <CalendarIcon className="mr-2 h-4 w-4 text-primary shrink-0" />
           {date ? format(date, "dd/MM/yyyy") : <span>{placeholder}</span>}
         </Button>
       </PopoverTrigger>

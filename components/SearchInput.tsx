@@ -19,7 +19,7 @@ export function SearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
-      <Search className="absolute left-3 top-2.5 size-4 text-[var(--brand-primary)]" aria-hidden />
+      <Search className="absolute left-3 top-2.5 size-4 text-primary" aria-hidden />
     </div>
   );
 }

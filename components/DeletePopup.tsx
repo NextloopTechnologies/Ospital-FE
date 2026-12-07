@@ -37,7 +37,7 @@ export default function DeletePopup({
         <div className="w-full flex justify-center items-center mt-4 gap-4">
           <Button
             variant="default"
-            className="bg-[#3E79D6] text-white px-8"
+            className="bg-primary text-white px-8"
             onClick={onConfirm}
           >
             {confirmText}

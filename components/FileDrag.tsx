@@ -161,7 +161,7 @@ const getDisplayName = (file: any) => {
         className={`w-full min-h-[50px] rounded-md p-4 flex items-center justify-center transition-all duration-200 cursor-pointer 
           ${isDragging
             ? "border-2 border-dashed border-blue-400 bg-blue-50"
-            : "bg-[#F2F7FC] border border-gray-200"
+            : "bg-primary-tint border border-gray-200"
           }`}
         onClick={() => inputRef.current.click()}
         onDragOver={handleDragOver}

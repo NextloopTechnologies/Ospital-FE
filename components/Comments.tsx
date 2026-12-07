@@ -172,20 +172,20 @@ export default function Comments({
                 <div className="flex justify-start items-start gap-x-2">
                   {msg.position === "left" && (
                     <div className="w-7 h-7  mx-auto rounded-full bg-gray-300 text-center flex justify-center items-center overflow-hidden">
-                      <span className="text-[22px]  font-semibold text-[#3E79D6] ">
+                      <span className="text-[22px]  font-semibold text-primary ">
                         {msg.sender.charAt(0)}
                       </span>
                     </div>
                   )}
 
-                  <div className="min-w-[25%] bg-[#3E79D61A] p-2 rounded-lg shadow-sm">
+                  <div className="min-w-[25%] bg-primary/10 p-2 rounded-lg shadow-sm">
                     <div className="w-full text-sm text-gray-500 font-semibold mb-1 flex justify-between gap-x-8">
                       <span>{msg.sender} </span>{" "}
                       <span className="text-xs text-gray-400 font-normal">
                         {msg.date}
                       </span>
                     </div>
-                    <div className="  text-sm text-[#6D6D6D] my-3">
+                    <div className="  text-sm text-muted-foreground my-3">
                       <p>{msg.message}</p>
                     </div>
                     <div className="text-xs text-gray-400 mt-1 flex justify-between">
@@ -196,7 +196,7 @@ export default function Comments({
 
                 {/* {msg.position === "right" && (
               <div className="w-6 h-6  mx-auto rounded-full bg-gray-300 text-center flex justify-center items-center overflow-hidden">
-                <span className="text-[22px]  font-semibold text-[#3E79D6] ">
+                <span className="text-[22px]  font-semibold text-primary ">
                   {msg.sender.charAt(0)}
                 </span>
               </div>
@@ -204,7 +204,7 @@ export default function Comments({
 
                 {/* {msg.position === "left" && (
               <div className="w-6 h-6  mx-auto rounded-full bg-gray-300 text-center flex justify-center items-center overflow-hidden">
-                <span className="text-[22px]  font-semibold text-[#3E79D6] ">
+                <span className="text-[22px]  font-semibold text-primary ">
                   {msg.sender.charAt(0)}
                 </span>
               </div>
@@ -214,7 +214,7 @@ export default function Comments({
             {msg.type == "SYSTEM" && (
               <div className="w-full">
                 <h1 className="text-[12px] text-center w-full">{msg.time}</h1>
-                <h1 className="text-center text-sm text-[#6D6D6D] bg-[#3E79D61A] rounded-sm p-1">
+                <h1 className="text-center text-sm text-muted-foreground bg-primary/10 rounded-sm p-1">
                   {msg.message}
                 </h1>
               </div>
@@ -226,7 +226,7 @@ export default function Comments({
       <div className="relative">
         <div className="p-4 flex items-center space-x-3">
           {/* Input + Paperclip in one box */}
-          <div className="flex-1 flex items-center bg-[#F3F3F3] border rounded-xl px-3 py-2">
+          <div className="flex-1 flex items-center bg-muted border rounded-xl px-3 py-2">
             <input
               type="text"
               placeholder="Add a comment"
@@ -248,9 +248,9 @@ export default function Comments({
               type="button"
               disabled={disable || [StatusType.SETTLED as string].includes(status[0].key)}
               onClick={() => setIsPopoverOpen((p) => !p)}
-              className="p-2 rounded-full hover:bg-[#E6E6E6] transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              className="p-2 rounded-full hover:bg-accent transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Paperclip className="w-5 h-5 text-[#3E79D6]" />
+              <Paperclip className="w-5 h-5 text-primary" />
             </button>
           </div>
 
@@ -258,7 +258,7 @@ export default function Comments({
           <button
             disabled={!(commentInput.trim()) || disable}
             onClick={handleCreateComment}
-            className="bg-[#3E79D6] hover:bg-[#3E79D6] text-white rounded-full px-5 py-2 text-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            className="bg-primary hover:bg-primary text-white rounded-full px-5 py-2 text-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             Post
           </button>
@@ -279,10 +279,10 @@ export default function Comments({
                   setIsPopoverOpen(false);
                   if (updateClaimStatus) updateClaimStatus(item.key as StatusType, true);
                 }}
-                className="flex flex-col items-center justify-center text-center space-y-2 rounded-xl p-2 transition cursor-pointer hover:bg-[#3E79D61A]"
+                className="flex flex-col items-center justify-center text-center space-y-2 rounded-xl p-2 transition cursor-pointer hover:bg-primary/10"
               >
                 <Image src={item.icon} alt={item.name} className="w-5 h-5" />
-                <span className="text-xs text-[#6D6D6D]">{item.name}</span>
+                <span className="text-xs text-muted-foreground">{item.name}</span>
               </button>
             ))}
           </div>

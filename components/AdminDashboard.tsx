@@ -74,7 +74,7 @@ const AdminDashboard: React.FC<Props> = ({
   return (
     <div className="flex flex-col gap-4 p-3 sm:p-4 md:p-6 w-full overflow-x-hidden">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <h1 className="text-[#474747] font-semibold text-lg">Dashboard</h1>
+        <h1 className="text-foreground font-semibold text-lg">Dashboard</h1>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
           {hospitalFilter && (
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
@@ -130,7 +130,7 @@ const AdminDashboard: React.FC<Props> = ({
               <DasboardStatCard
                 key={index}
                 icon={
-                  <ChartNoAxesColumnIncreasing className="text-[#3E79D6] bg-white rounded-[4px]" />
+                  <ChartNoAxesColumnIncreasing className="text-primary bg-white rounded-[4px]" />
                 }
                 value={item?.value}
                 label={item?.label}

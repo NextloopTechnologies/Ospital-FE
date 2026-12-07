@@ -237,7 +237,7 @@ export default function CreateDischargePopup({
               <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
                 {/* <Input
                   placeholder="Doctor Name"
-                  className="pl-2 w-full bg-[#F2F7FC] text-sm font-semibold text-black "
+                  className="pl-2 w-full bg-primary-tint text-sm font-semibold text-black "
                   value={claimInputs.doctorName}
                   onChange={(e) =>
                     handleSelectChange(e.target.value, "doctorName")
@@ -266,7 +266,7 @@ export default function CreateDischargePopup({
                       handleSelectChange(e.target.value, "dischargeSummary")
                     }
                     placeholder="Description"
-                    className="bg-[#F2F7FC] pl-2 text-sm font-semibold text-black  min-h-[100px] outline-blue-300  focus:outline-border w-full"
+                    className="bg-primary-tint pl-2 text-sm font-semibold text-black  min-h-[100px] outline-blue-300  focus:outline-border w-full"
                   />
                 </div>
               }
@@ -308,7 +308,7 @@ export default function CreateDischargePopup({
               <div className="mt-6 flex justify-end space-x-4 absolute bottom-2 right-5">
                 <Button
                   onClick={handleClose}
-                  className="text-[#3E79D6]"
+                  className="text-primary"
                   variant="outline"
                 >
                   Cancel
@@ -316,7 +316,7 @@ export default function CreateDischargePopup({
 
                 <Button
                   onClick={handleCreateClaim}
-                  className="bg-[#3E79D6] px-4"
+                  className="bg-primary px-4"
                 >
                   {isEditMode ? `Edit ${selectedTab}` : `Create ${selectedTab}`}
                 </Button>

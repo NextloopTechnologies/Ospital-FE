@@ -177,16 +177,16 @@ export default function ManagerChat() {
                       <div
                         key={idx}
                         className={`${hospital?.hospitalId == hispotalId
-                          ? "bg-[#3E79D6] text-white"
+                          ? "bg-primary text-white"
                           : "text-black"
-                          } group flex items-center justify-start cursor-pointer hover:bg-[#3E79D6] hover:text-white`}
+                          } group flex items-center justify-start cursor-pointer hover:bg-primary hover:text-white`}
                         onClick={() =>
                           handleCommentRead(hospital?.hospitalId, hospital?.id)
                         }
                       >
                         <div className="pl-1">
                           <div className="w-10 h-10  mx-auto rounded-full bg-gray-200 text-center flex justify-center items-center overflow-hidden">
-                            <span className="text-[28px]  font-semibold text-[#3E79D6]">
+                            <span className="text-[28px]  font-semibold text-primary">
                               {hospital?.hospitalName.charAt(0)}
                             </span>
                           </div>
@@ -205,9 +205,9 @@ export default function ManagerChat() {
                             {hospital?.unreadCount > 0 && (
                               <h1
                                 className={`font-bold my-1 w-5 h-5 rounded-full ${hospital?.unreadCount > 0
-                                  ? "bg-[#3E79D6] text-white"
-                                  : "bg-white text-[#3E79D6]"
-                                  }  text-center flex justify-center items-center  group-hover:bg-white group-hover:text-[#3E79D6]`}
+                                  ? "bg-primary text-white"
+                                  : "bg-white text-primary"
+                                  }  text-center flex justify-center items-center  group-hover:bg-white group-hover:text-primary`}
                               >
                                 {hospital?.unreadCount}
                               </h1>
@@ -244,20 +244,20 @@ export default function ManagerChat() {
                           <div className="flex justify-start items-start gap-x-2">
                             {msg.position === "other" && (
                               <div className="w-7 h-7  mx-auto rounded-full bg-gray-300 text-center flex justify-center items-center overflow-hidden">
-                                <span className="text-[22px]  font-semibold text-[#3E79D6] ">
+                                <span className="text-[22px]  font-semibold text-primary ">
                                   {msg.sender.charAt(0)}
                                 </span>
                               </div>
                             )}
 
-                            <div className="min-w-[25%] bg-[#3E79D61A] p-2 rounded-lg shadow-sm">
+                            <div className="min-w-[25%] bg-primary/10 p-2 rounded-lg shadow-sm">
                               <div className="w-full text-sm text-gray-500 font-semibold mb-1 flex justify-between gap-x-8">
                                 <span>{msg.sender} </span>{" "}
                                 <span className="text-xs text-gray-400 font-normal">
                                   {msg.date}
                                 </span>
                               </div>
-                              <div className="  text-sm text-[#6D6D6D] my-3">
+                              <div className="  text-sm text-muted-foreground my-3">
                                 <p>{msg.message}</p>
                               </div>
                               <div className="text-xs text-gray-400 mt-1 flex justify-between">
@@ -289,14 +289,14 @@ export default function ManagerChat() {
                       handleCreateManagerChat();
                     }
                   }}
-                  className={`flex-1 bg-[#F3F3F3] border rounded-xl px-4 py-3 text-sm focus:outline-none`}
+                  className={`flex-1 bg-muted border rounded-xl px-4 py-3 text-sm focus:outline-none`}
                 />
                 <button
                   disabled={!commentInput.trim()}
                   onClick={handleCreateManagerChat}
                   className={`${!commentInput.trim()
-                      ? "bg-[#3E79D6]/50 cursor-not-allowed"
-                      : "bg-[#3E79D6] hover:bg-[#3E79D6] cursor-pointer"
+                      ? "bg-primary/50 cursor-not-allowed"
+                      : "bg-primary hover:bg-primary cursor-pointer"
                     } text-white rounded-full px-5 py-3 text-sm`}
                 >
                   Send

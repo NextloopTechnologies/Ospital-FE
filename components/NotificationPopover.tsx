@@ -109,7 +109,7 @@ export const NotificationPopover = () => {
       <Popover open={openNotification} onOpenChange={setOpenNotification}>
         <PopoverTrigger asChild>
           <Button variant="ghost" size="icon" className="relative">
-            <Bell size={20} className="text-[#3E79D6]" />
+            <Bell size={20} className="text-primary" />
             {unReadCount > 0 && (
               <span className="absolute top-0 right-0 bg-red-500 text-white text-[10px] w-4 h-4 flex items-center justify-center rounded-full">
                 {unReadCount}
@@ -159,7 +159,7 @@ export const NotificationPopover = () => {
                     <div
                       key={item.id}
                       data-id={item.id}
-                      className="unread-item flex gap-4 items-start bg-[#0061FE14] px-4 py-2 border-b"
+                      className="unread-item flex gap-4 items-start bg-info-bg px-4 py-2 border-b"
                     >
                       <div className="w-8 h-8 block rounded-full overflow-hidden mt-1">
                         {item.avatar ? (

@@ -1,10 +1,15 @@
 // Test-only ESM resolve hooks for `node --test`:
 // - "next/server" -> "next/server.js" (the next package has no exports map)
 // - "@/foo" -> "<project root>/foo(.ts|.tsx|.js)" (tsconfig path alias)
-import { existsSync } from "node:fs";
+// - image imports become placeholder objects; "../dir" resolves to "../dir/index.ts"
+// - project .ts/.mts/.tsx files are compiled with the TypeScript compiler (automatic JSX runtime), so components
+//   can be rendered in tests and enums work without Node's transform flag
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = new URL("../", import.meta.url);
+const ts = createRequire(import.meta.url)("typescript");
 
 export async function resolve(specifier, context, nextResolve) {
   if (specifier === "next/server") return nextResolve("next/server.js", context);
@@ -22,5 +27,25 @@ export async function resolve(specifier, context, nextResolve) {
     }
   }
 
-  return nextResolve(specifier, context);
+  try {
+    return await nextResolve(specifier, context);
+  } catch (error) {
+    // directory import such as "../assets" -> "../assets/index.ts" (bundler-style resolution)
+    if (error?.code === "ERR_UNSUPPORTED_DIR_IMPORT") return nextResolve(`${specifier.replace(/\/$/, "")}/index.ts`, context);
+    throw error;
+  }
+}
+
+export async function load(url, context, nextLoad) {
+  // images are imported by the app for next/image; tests only need a placeholder object
+  if (/\.(png|jpe?g|svg|webp|gif|ico)$/.test(url)) {
+    return { format: "module", source: "export default { src: '/test-asset', width: 1, height: 1 };", shortCircuit: true };
+  }
+  if (!/\.(tsx|ts|mts)$/.test(url) || url.includes("/node_modules/")) return nextLoad(url, context);
+  const file = fileURLToPath(url);
+  const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    fileName: file,
+  });
+  return { format: "module", source: outputText, shortCircuit: true };
 }

@@ -14,7 +14,7 @@ export function HospitalSwitcher() {
     if (!name || name === "undefined" || name === "null") return null;
     return (
       <div className="hidden sm:flex items-center gap-2 text-sm text-gray-700" data-testid="hospital-label">
-        <Building2 className="size-4 text-[var(--brand-primary)]" aria-hidden />
+        <Building2 className="size-4 text-primary" aria-hidden />
         <span className="max-w-[10rem] truncate">{name}</span>
       </div>
     );
@@ -29,7 +29,7 @@ export function HospitalSwitcher() {
       ariaLabel="Switch hospital"
       testId="hospital-switcher"
       className="h-9 w-[10rem] md:w-[13rem] bg-white"
-      icon={<Building2 className="size-4 text-[var(--brand-primary)]" aria-hidden />}
+      icon={<Building2 className="size-4 text-primary" aria-hidden />}
     />
   );
 }

@@ -199,7 +199,7 @@ export default function CreateEnhancementPopup({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Input
                   placeholder="Doctor Name"
-                  className="pl-2 w-full bg-[#F2F7FC] text-sm font-semibold text-black "
+                  className="pl-2 w-full bg-primary-tint text-sm font-semibold text-black "
                   value={enhancementInputs.doctorName}
                   onChange={(e) =>
                     handleSelectChange(e.target.value, "doctorName")
@@ -209,7 +209,7 @@ export default function CreateEnhancementPopup({
                 <Input
                   type="number"
                   placeholder="Number of Days"
-                  className="pl-2 w-full bg-[#F2F7FC] text-sm font-semibold text-black "
+                  className="pl-2 w-full bg-primary-tint text-sm font-semibold text-black "
                   value={enhancementInputs.numberOfDays}
                   onChange={(e) =>
                     handleSelectChange(e.target.value, "numberOfDays")
@@ -222,7 +222,7 @@ export default function CreateEnhancementPopup({
                   value={enhancementInputs.notes}
                   onChange={(e) => handleSelectChange(e.target.value, "notes")}
                   placeholder="Description"
-                  className="bg-[#F2F7FC] pl-2 text-sm font-semibold text-black  min-h-[100px] outline-blue-300  focus:outline-border w-full"
+                  className="bg-primary-tint pl-2 text-sm font-semibold text-black  min-h-[100px] outline-blue-300  focus:outline-border w-full"
                 />
               </div>
 
@@ -251,7 +251,7 @@ export default function CreateEnhancementPopup({
                 <DialogClose asChild>
                   <Button
                     // onClick={handleClose}
-                    className="text-[#3E79D6]"
+                    className="text-primary"
                     variant="outline"
                   >
                     Cancel
@@ -260,7 +260,7 @@ export default function CreateEnhancementPopup({
 
                 <Button
                   onClick={handleCreateEnhancement}
-                  className="bg-[#3E79D6] px-4"
+                  className="bg-primary px-4"
                 >
                   {isEditMode
                     ? `Update ${selectedTab}`

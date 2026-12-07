@@ -493,12 +493,12 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                       <button
                         disabled={Boolean(statusFromQuery)}
                         onClick={() => handleEditEnhancement()}
-                      // className="rounded-sm bg-[#3E79D6] px-3 py-2 text-white"
+                      // className="rounded-sm bg-primary px-3 py-2 text-white"
                       >
                         <Pencil
                           className={`w-6 h-6 ${Boolean(statusFromQuery)
                               ? "text-gray-300 cursor-not-allowed"
-                              : "text-[#3E79D6] cursor-pointer"
+                              : "text-primary cursor-pointer"
                             }   mr-2`}
                         />
                       </button>
@@ -506,7 +506,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                     <button
                       disabled={Boolean(statusFromQuery)}
                       onClick={() => setOpenPatientDialog(true)}
-                      className={`rounded-sm bg-[#3E79D6]  px-3 py-2 text-white ${Boolean(statusFromQuery)
+                      className={`rounded-sm bg-primary  px-3 py-2 text-white ${Boolean(statusFromQuery)
                           ? " cursor-not-allowed"
                           : " cursor-pointer"
                         }`}
@@ -555,12 +555,12 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                       <button
                         disabled={Boolean(statusFromQuery)}
                         onClick={() => handleEditQuery()}
-                      // className="rounded-sm bg-[#3E79D6] px-3 py-2 text-white"
+                      // className="rounded-sm bg-primary px-3 py-2 text-white"
                       >
                         <Pencil
                           className={`w-6 h-6 ${Boolean(statusFromQuery)
                               ? "text-gray-300 cursor-not-allowed"
-                              : "text-[#3E79D6] cursor-pointer"
+                              : "text-primary cursor-pointer"
                             }   mr-2`}
                         />
                       </button>
@@ -568,7 +568,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                     <button
                       disabled={Boolean(statusFromQuery)}
                       onClick={() => setOpenPatientDialog(true)}
-                      className={`rounded-sm bg-[#3E79D6]  px-3 py-2 text-white ${Boolean(statusFromQuery)
+                      className={`rounded-sm bg-primary  px-3 py-2 text-white ${Boolean(statusFromQuery)
                           ? " cursor-not-allowed"
                           : " cursor-pointer"
                         }`}
@@ -610,12 +610,12 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                   <button
                     disabled={Boolean(statusFromQuery)}
                     onClick={() => setOpenPatientDialog(true)}
-                  // className="rounded-sm bg-[#3E79D6] px-3 py-2 text-white"
+                  // className="rounded-sm bg-primary px-3 py-2 text-white"
                   >
                     <Pencil
                       className={`w-6 h-6 ${Boolean(statusFromQuery)
                           ? "text-gray-300 cursor-not-allowed"
-                          : "text-[#3E79D6] cursor-pointer"
+                          : "text-primary cursor-pointer"
                         }   mr-2`}
                     />
                   </button>
@@ -647,12 +647,12 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                   <button
                     disabled={Boolean(statusFromQuery)}
                     onClick={() => setOpenPatientDialog(true)}
-                  // className="rounded-sm bg-[#3E79D6] px-3 py-2 text-white"
+                  // className="rounded-sm bg-primary px-3 py-2 text-white"
                   >
                     <Pencil
                       className={`w-6 h-6 ${Boolean(statusFromQuery)
                           ? "text-gray-300 cursor-not-allowed"
-                          : "text-[#3E79D6] cursor-pointer"
+                          : "text-primary cursor-pointer"
                         }   mr-2`}
                     />
                   </button>

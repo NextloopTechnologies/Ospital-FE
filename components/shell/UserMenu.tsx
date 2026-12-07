@@ -11,7 +11,7 @@ function Avatar({ user, size }: { user: CurrentUser; size: "sm" | "md" }) {
     <img src={user.photoUrl} alt="" className={`${box} shrink-0 rounded-full object-cover`} />
   ) : (
     <span
-      className={`${box} flex shrink-0 items-center justify-center rounded-full bg-[#dff0f3] font-semibold text-[var(--brand-primary)]`}
+      className={`${box} flex shrink-0 items-center justify-center rounded-full bg-primary-tint font-semibold text-primary`}
     >
       {initialsOf(user.name)}
     </span>

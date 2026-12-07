@@ -199,7 +199,7 @@ export function ProfileEditModal({
                 </div>
               ) : (
                 <div className="w-24 h-24 flex items-center justify-center rounded-full border">
-                  <span className="text-[50px] font-semibold text-[#3E79D6]">
+                  <span className="text-[50px] font-semibold text-primary">
                     {profileInput?.name?.[0]}
                   </span>
                 </div>
@@ -234,7 +234,7 @@ export function ProfileEditModal({
                 value={profileInput.address}
                 onChange={(e) => handleInputChange(e.target.value, "address")}
                 placeholder="Address"
-                className="bg-[#F2F7FC] text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
+                className="bg-primary-tint text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
               />
             )}
           </div>
@@ -243,7 +243,7 @@ export function ProfileEditModal({
           {!isAdminOrSuperAdmin && (
             <div className="border rounded-md bg-blue-50 p-0 w-full max-w-full mb-3">
               {/* Header */}
-              <div className="w-full min-h-[50px] rounded-md p-4 flex items-center justify-center bg-[#F2F7FC] border border-gray-200">
+              <div className="w-full min-h-[50px] rounded-md p-4 flex items-center justify-center bg-primary-tint border border-gray-200">
                 <div className="flex justify-between items-center w-full">
                   <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
                     <Folder className="h-5 w-5 text-blue-500" />
@@ -301,13 +301,13 @@ export function ProfileEditModal({
           {/* Actions */}
           <div className="flex justify-center gap-4 w-full mt-6">
             <DialogClose asChild>
-              <Button variant="outline" className="text-[#3E79D6]">
+              <Button variant="outline" className="text-primary">
                 Cancel
               </Button>
             </DialogClose>
             <Button
               onClick={handleUpdateProfile}
-              className="bg-[#3E79D6] text-white"
+              className="bg-primary text-white"
               disabled={loading}
             >
               Save

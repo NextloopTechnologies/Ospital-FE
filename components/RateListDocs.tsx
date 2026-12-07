@@ -16,7 +16,7 @@ export default function RateListDocs({
   return (
     <div className="border rounded-md bg-blue-50 w-full max-w-full mt-4">
       {/* Header */}
-      <div className="w-full min-h-[50px] rounded-t-md p-4 flex items-center bg-[#F2F7FC] border-b border-gray-200">
+      <div className="w-full min-h-[50px] rounded-t-md p-4 flex items-center bg-primary-tint border-b border-gray-200">
         <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
           <Folder className="h-5 w-5 text-blue-500" />
           <span>Rate List Files</span>

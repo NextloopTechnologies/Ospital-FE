@@ -78,14 +78,14 @@ export function ShellSidebar({ menu, pathname, unreadChats, user, mobileOpen, on
                 className={clsx(
                   "flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold",
                   active
-                    ? "bg-[var(--brand-primary)] text-white"
+                    ? "bg-primary text-white"
                     : "text-gray-700 hover:bg-gray-100"
                 )}
               >
                 <Icon className="size-4 shrink-0" aria-hidden />
                 <span>{item.label}</span>
                 {badge > 0 && (
-                  <span className="ml-auto rounded-full bg-[var(--brand-primary)] px-1.5 text-[11px] text-white">
+                  <span className="ml-auto rounded-full bg-primary px-1.5 text-[11px] text-white">
                     {badge}
                   </span>
                 )}

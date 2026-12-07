@@ -9,9 +9,9 @@ type StatCardProps = {
 
 export default function DasboardStatCard({ icon, value, label }: StatCardProps) {
   return (
-    <Card className="bg-[#E2EDFF] shadow-none border-none">
+    <Card className="bg-primary-tint shadow-none border-none">
       <CardContent className="flex flex-col md:justify-start justify-center md:items-start items-center gap-4">
-        <span className="w-12 h-12 rounded-full bg-[#3E79D6] flex justify-center items-center">
+        <span className="w-12 h-12 rounded-full bg-primary flex justify-center items-center">
           {icon}
         </span>
         <p className="text-2xl font-bold">{value}</p>
