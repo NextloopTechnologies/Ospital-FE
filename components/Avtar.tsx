@@ -10,7 +10,7 @@ const Avtar = ({ name, imageUrl }: { name: string; imageUrl?: string }) => {
           className="object-cover w-full h-full"
         />
       ) : (
-        <span className="text-[50px] font-semibold text-[#3E79D6] ">
+        <span className="text-[50px] font-semibold text-primary ">
           {name.charAt(0)}
         </span>
       )}

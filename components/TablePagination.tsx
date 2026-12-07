@@ -35,7 +35,7 @@ export function TablePagination({ page, totalPages, setPage, totalItems, pageSiz
               key={n}
               onClick={() => setPage(n)}
               aria-current={n === page ? "page" : undefined}
-              className={`size-8 rounded-md border text-sm ${n === page ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white" : "bg-white"}`}
+              className={`size-8 rounded-md border text-sm ${n === page ? "border-primary bg-primary text-white" : "bg-white"}`}
             >
               {n}
             </button>

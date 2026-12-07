@@ -43,7 +43,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <HospitalProvider>
-      <div className="flex min-h-screen w-full bg-[#eff3f4]">
+      <div className="flex min-h-screen w-full bg-page">
         <ShellSidebar
           menu={menu}
           pathname={pathname}

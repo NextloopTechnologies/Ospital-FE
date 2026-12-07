@@ -220,7 +220,7 @@ export default function Patients() {
           <SearchInput value={searchTerm} onChange={setSearchTerm} />
           <button
             onClick={handleCreatePatient}
-            className="bg-[var(--brand-primary)] text-white px-4 py-2 rounded-lg hover:bg-[var(--brand-primary)]/90 flex items-center gap-2 cursor-pointer"
+            className="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 flex items-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4 " />
             <span className="hidden sm:block">New Patients</span>
@@ -258,7 +258,7 @@ export default function Patients() {
                       className="object-cover w-full h-full"
                     />
                   ) : (
-                    <span className="text-[50px] font-semibold text-[#3E79D6] ">
+                    <span className="text-[50px] font-semibold text-primary ">
                       {patient.name.charAt(0)}
                     </span>
                   )}
@@ -289,7 +289,7 @@ export default function Patients() {
                         router.push(`/claims?patientName=${patient.name}`); // for multiple claims
                       }
                     }}
-                    className="cursor-pointer mt-4 w-full absolute bottom-0 left-0 bg-[#3E79D6] text-white px-4 py-4 rounded-b-2xl hover:bg-[#3E79D6]"
+                    className="cursor-pointer mt-4 w-full absolute bottom-0 left-0 bg-primary text-white px-4 py-4 rounded-b-2xl hover:bg-primary"
                   >
                     {patient.isClaimStatusDraft ? "Edit Claim" : "View Claims"}
                   </button>
@@ -298,7 +298,7 @@ export default function Patients() {
                     onClick={() =>
                       router.push(`/newClaim?patientId=${patient.id}`)
                     }
-                    className="cursor-pointer mt-4 w-full absolute bottom-0 left-0 bg-[#3E79D6] text-white px-4 py-4 rounded-b-2xl hover:bg-[#3E79D6]"
+                    className="cursor-pointer mt-4 w-full absolute bottom-0 left-0 bg-primary text-white px-4 py-4 rounded-b-2xl hover:bg-primary"
                   >
                     Add Claim
                   </button>

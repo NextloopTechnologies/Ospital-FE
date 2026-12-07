@@ -19,19 +19,19 @@ const HospitalDashboard: React.FC<Props> = ({ dashboardData, loggedInUserName })
       </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="bg-[#E2EDFF]">
+        <Card className="bg-primary-tint">
           <CardContent className="p-4">
             <p className="text-2xl font-bold">{dashboardData?.activeClaims}</p>
             <p className="text-sm text-gray-500">Active Claims</p>
           </CardContent>
         </Card>
-        <Card className="bg-[#E2EDFF]">
+        <Card className="bg-primary-tint">
           <CardContent className="p-4">
             <p className="text-2xl font-bold">{dashboardData?.totalPatients}</p>
             <p className="text-sm text-gray-500">Total Patients</p>
           </CardContent>
         </Card>
-        <Card className="bg-[#E2EDFF]">
+        <Card className="bg-primary-tint">
           <CardContent className="p-4">
             <p className="text-2xl font-bold">90%</p>
             <p className="text-sm text-gray-500">Settlement Rate</p>

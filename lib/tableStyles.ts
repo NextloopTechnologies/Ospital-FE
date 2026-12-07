@@ -1,10 +1,10 @@
 // Shared look for the list tables (claims, settlements, users): teal header, light row dividers.
-export const TABLE_WRAPPER = "overflow-x-auto rounded-xl border bg-white";
+export const TABLE_WRAPPER = "overflow-x-auto rounded-xl border bg-card";
 export const TH_STYLE = {
   position: "sticky" as const,
   top: 0,
-  backgroundColor: "var(--brand-primary)",
-  color: "white",
+  backgroundColor: "var(--primary)",
+  color: "var(--primary-foreground)",
   zIndex: 10,
 };
 export const TH = "border-b py-3 px-2.5 text-left text-sm font-semibold whitespace-nowrap";

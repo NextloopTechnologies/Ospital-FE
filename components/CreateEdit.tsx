@@ -215,7 +215,7 @@ return (
 
         <Button
           disabled={loading}
-          className="w-full mt-4 bg-[#3E79D6] text-white"
+          className="w-full mt-4 bg-primary text-white"
           onClick={handleSubmit}
         >
           {isEditMode ? "Update" : "Create"}

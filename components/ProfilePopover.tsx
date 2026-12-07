@@ -94,7 +94,7 @@ export const ProfilePopover: React.FC<UserPopoverProps> = ({
               </div>
             ) : (
               <div className="w-10 h-10 flex items-center justify-center mb-4 rounded-full border">
-                <span className="text-[20px] font-semibold text-[#3E79D6]">
+                <span className="text-[20px] font-semibold text-primary">
                   {profileData?.[0]?.name?.[0]}
                 </span>
               </div>
@@ -113,7 +113,7 @@ export const ProfilePopover: React.FC<UserPopoverProps> = ({
                   onClick={() =>
                     handleViewRateList(profileData?.[0]?.rateListUrl)
                   }
-                  className="flex justify-start items-start gap-x-2 my-1 px-4 py-2 hover:bg-[#3E79D6] cursor-pointer"
+                  className="flex justify-start items-start gap-x-2 my-1 px-4 py-2 hover:bg-primary cursor-pointer"
                 >
                   <Eye className="w-4 h-4 hover:text-blue-600" />
                   <a href="#" className="text-xs font-medium block">
@@ -124,7 +124,7 @@ export const ProfilePopover: React.FC<UserPopoverProps> = ({
 
               <div
                 onClick={() => setOpenEditProfile(true)}
-                className="flex justify-start items-start gap-x-2 px-4 py-2 bg-[#3E79D6] mt-4"
+                className="flex justify-start items-start gap-x-2 px-4 py-2 bg-primary mt-4"
               >
                 <Pencil className="w-4 h-4 text-[#FFFFFF]" />
                 <a href="#" className="text-xs font-medium block text-white">

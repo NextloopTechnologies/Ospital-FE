@@ -21,7 +21,7 @@ export const isNavActive = (itemPath: string | undefined, pathname: string) => {
 };
 
 // Routes that are not in the menu but still need a header title.
-const EXTRA_TITLES: Record<string, string> = { "/newClaim": "New Claim" };
+const EXTRA_TITLES: Record<string, string> = { "/newClaim": "New Claim", "/design-system": "Design system" };
 
 export const getPageTitle = (menu: ShellNavItem[], pathname: string) => {
   const extra = Object.keys(EXTRA_TITLES).find((p) => isNavActive(p, pathname));

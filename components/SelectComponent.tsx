@@ -28,16 +28,16 @@ const SelectComponent = ({
 
   return (
     <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger className="w-full flex justify-between bg-[#F2F7FC] text-black font-semibold">
+      <SelectTrigger className="w-full flex justify-between bg-primary-tint text-black font-semibold">
         <div className="flex gap-x-2 items-center">
-          {Icon && <Icon className="w-5 h-5 text-[#3E79D6]" />}
+          {Icon && <Icon className="w-5 h-5 text-primary" />}
           <SelectValue placeholder={label} />
         </div>
       </SelectTrigger>
       <SelectContent>
         {searchable && (
           <div className="flex items-center px-2 pb-2 border-b">
-            <Search size={16} className="mr-2 text-[#3E79D6]" />
+            <Search size={16} className="mr-2 text-primary" />
             <Input
               placeholder={`Search ${label}...`}
               className="h-8 border-none focus-visible:ring-0 shadow-none"

@@ -45,7 +45,7 @@ import { getClaimsById } from "@/services/claims";
 import { StatusPill } from "@/components/StatusPill";
 import { TablePagination } from "@/components/TablePagination";
 import { SearchInput } from "@/components/SearchInput";
-import { ROW_ICON_BUTTON } from "@/lib/tableStyles";
+import { ROW_ICON_BUTTON, TH_STYLE } from "@/lib/tableStyles";
 
 
 const allTabLabels = [
@@ -138,14 +138,7 @@ export function SettledDataTable({
 
   const totalPages = Math.ceil(total);
 
-  //  Same thStyle as DataTable
-  const thStyle = {
-    position: "sticky" as const,
-    top: 0,
-    backgroundColor: "var(--brand-primary)",
-    color: "white",
-    zIndex: 10,
-  };
+    const thStyle = TH_STYLE;
 
   const getSettlementTabIndex = async (refNumber: string) => {
     try {
@@ -170,7 +163,7 @@ export function SettledDataTable({
         <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search patient, claim ID or payer…" />
         <Button
           onClick={() => router.push("/newClaim")}
-          className="bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/90 text-white rounded-lg cursor-pointer"
+          className="bg-primary hover:bg-primary/90 text-white rounded-lg cursor-pointer"
         >
           <Plus className="mr-1 h-4 w-4" /> New Claim
         </Button>

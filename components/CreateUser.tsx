@@ -286,9 +286,9 @@ export default function CreateUser({
             onValueChange={(value) => handleChange("role", value)}
             disabled={disableRole}
           >
-            <SelectTrigger className="w-full flex justify-between bg-[#F2F7FC] text-black font-semibold">
+            <SelectTrigger className="w-full flex justify-between bg-primary-tint text-black font-semibold">
               <div className="flex gap-x-2 items-center">
-                <Users className="w-6 h-6 text-[#3E79D6]" />
+                <Users className="w-6 h-6 text-primary" />
                 <SelectValue placeholder={"Role"} />
               </div>
             </SelectTrigger>
@@ -305,9 +305,9 @@ export default function CreateUser({
               value={user.hospitalId}
               onValueChange={(value) => handleChange("hospitalId", value)}
             >
-              <SelectTrigger className="w-full flex justify-between bg-[#F2F7FC] text-black font-semibold">
+              <SelectTrigger className="w-full flex justify-between bg-primary-tint text-black font-semibold">
                 <div className="flex gap-x-2 items-center">
-                  <Users className="w-6 h-6 text-[#3E79D6]" />
+                  <Users className="w-6 h-6 text-primary" />
                   <SelectValue placeholder={"Select Hospital"} />
                 </div>
               </SelectTrigger>
@@ -324,8 +324,8 @@ export default function CreateUser({
           )}
 
           {/* Name */}
-          <div className="flex items-center gap-2 bg-[#F2F7FC] p-1 rounded-md">
-            <UserIcon className="w-5 h-5 text-[#3E79D6]" />
+          <div className="flex items-center gap-2 bg-primary-tint p-1 rounded-md">
+            <UserIcon className="w-5 h-5 text-primary" />
             <Input
               type="text"
               placeholder="Name"
@@ -343,13 +343,13 @@ export default function CreateUser({
                 value={user.address}
                 onChange={(e) => handleChange("address", e.target.value)}
                 placeholder="Address"
-                className="bg-[#F2F7FC] text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
+                className="bg-primary-tint text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
               />
 
               {/* Rate List — misc-docs style */}
               <div className="border rounded-md bg-blue-50 p-0 w-full max-w-full">
                 {/* Header */}
-                <div className="w-full min-h-[50px] rounded-md p-4 flex items-center justify-center bg-[#F2F7FC] border border-gray-200">
+                <div className="w-full min-h-[50px] rounded-md p-4 flex items-center justify-center bg-primary-tint border border-gray-200">
                   <div className="flex justify-between items-center w-full">
                     <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
                       <Folder className="h-5 w-5 text-blue-500" />
@@ -407,8 +407,8 @@ export default function CreateUser({
 
           {/* Email + Password */}
           <div className="flex gap-4">
-            <div className="flex items-center gap-2 bg-[#F2F7FC] p-1 rounded-md w-full">
-              <BadgeIcon className="w-5 h-5 text-[#3E79D6]" />
+            <div className="flex items-center gap-2 bg-primary-tint p-1 rounded-md w-full">
+              <BadgeIcon className="w-5 h-5 text-primary" />
               <Input
                 type="text"
                 placeholder="ID"
@@ -418,8 +418,8 @@ export default function CreateUser({
               />
             </div>
 
-            <div className="flex items-center gap-2 bg-[#F2F7FC] p-1 rounded-md w-full">
-              <LockIcon className="w-5 h-5 text-[#3E79D6]" />
+            <div className="flex items-center gap-2 bg-primary-tint p-1 rounded-md w-full">
+              <LockIcon className="w-5 h-5 text-primary" />
               <Input
                 type="password"
                 placeholder="Password"
@@ -436,12 +436,12 @@ export default function CreateUser({
           <Button
             onClick={handleCancel}
             variant="ghost"
-            className="text-[#3E79D6] bg-[#3E79D61C] hover:text-[#3E79D6] hover:bg-[#3E79D61C] cursor-pointer"
+            className="text-primary bg-primary/10 hover:text-primary hover:bg-primary/10 cursor-pointer"
           >
             Cancel
           </Button>
           <Button
-            className="bg-[#3E79D6] text-[#FFF] rounded-md px-4 py-4 hover:bg-[#6f94cf] cursor-pointer"
+            className="bg-primary text-primary-foreground rounded-md px-4 py-4 hover:bg-primary-pressed cursor-pointer"
             onClick={handleCreate}
           >
             {userData?.id ? "Update User" : "Create User"}

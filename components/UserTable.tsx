@@ -132,7 +132,7 @@ export function UserTable({
         <SearchInput value={searchTerm} onChange={setSearchTerm} />
         <Button
           onClick={() => setOpenDialog(true)}
-          className="bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/90 text-white rounded-lg cursor-pointer"
+          className="bg-primary hover:bg-primary/90 text-white rounded-lg cursor-pointer"
         >
           <Plus className="mr-1 h-4 w-4" /> Create User
         </Button>
@@ -140,40 +140,35 @@ export function UserTable({
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <div className="overflow-x-auto rounded-xl border bg-white">
+        <div className="overflow-x-auto rounded-xl border bg-card">
           <Table className="min-w-full ">
-            <TableHeader className="text-red-400  w-full">
-              <TableRow className="bg-white text-[#FBBC05]">
-                {/* <div className="rounded-md border  w-20"> */}
-                {/* <TableHead className="text-[#FBBC05] border p-3">S No.</TableHead> */}
-                <TableHead className="text-white bg-[var(--brand-primary)] border-b p-3">
+            <TableHeader>
+              <TableRow className="hover:bg-primary">
+                <TableHead>
                   Name
                 </TableHead>
-                <TableHead className="text-white bg-[var(--brand-primary)] border-b p-3">
+                <TableHead>
                   Email
                 </TableHead>
                 {roles.includes(UserRole.HOSPITAL) && (
-                  <TableHead className="text-white bg-[var(--brand-primary)] border-b p-3 ">
+                  <TableHead>
                     Address
                   </TableHead>
-                )}{" "}
+                )}
                 {roles.includes(UserRole.HOSPITAL_MANAGER) && (
-                  <TableHead className="text-white bg-[var(--brand-primary)] border-b p-3 ">
+                  <TableHead>
                     Hospital Name
                   </TableHead>
                 )}
-                <TableHead className="text-white bg-[var(--brand-primary)] border-b p-3 ">
+                <TableHead>
                   Role
                 </TableHead>
-                <TableHead className="text-center text-white bg-[var(--brand-primary)] border-b p-3">
+                <TableHead className="text-center">
                   Action
                 </TableHead>
-                {/* </div> */}
               </TableRow>
             </TableHeader>
-            {/* <br /> */}
-            <div className="mb-2 block"></div>
-            <TableBody className="bg-white">
+            <TableBody className="bg-card">
               {data?.length
                 ? data?.map((row, index) => (
                   <TableRow key={index + "_" + row?.name} className="">

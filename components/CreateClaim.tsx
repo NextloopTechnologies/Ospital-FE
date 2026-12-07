@@ -252,15 +252,15 @@ export default function CreateClaim({
             {/* Row 1: Hospital + Patient */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Select value={selectedHospitalId} onValueChange={handleHospitalChange}>
-                <SelectTrigger className="w-full bg-[#F2F7FC] text-sm font-semibold text-black">
+                <SelectTrigger className="w-full bg-primary-tint text-sm font-semibold text-black">
                   <div className="flex gap-x-2 items-center">
-                    <Building2 className="w-4 h-4 text-[#3E79D6]" />
+                    <Building2 className="w-4 h-4 text-primary" />
                     <SelectValue placeholder="Select Hospital" />
                   </div>
                 </SelectTrigger>
                 <SelectContent>
                   <div className="flex items-center px-2 pb-2 border-b">
-                    <Search size={16} className="mr-2 text-[#3E79D6]" />
+                    <Search size={16} className="mr-2 text-primary" />
                     <Input
                       placeholder="Search hospital..."
                       className="h-8 border-none focus-visible:ring-0 shadow-none"
@@ -273,7 +273,7 @@ export default function CreateClaim({
                     onClick={() => setOpenHospitalDialog(true)}
                     className="flex items-center w-full hover:bg-gray-100 rounded p-2 text-sm"
                   >
-                    <Plus size={16} className="mr-2 text-[#3E79D6]" />
+                    <Plus size={16} className="mr-2 text-primary" />
                     Add New Hospital
                   </button>
                   {selectedHospitalId && (
@@ -305,12 +305,12 @@ export default function CreateClaim({
                 value={claimInputs.patientId}
                 onValueChange={(value) => handleSelectChange(value, "patientId")}
               >
-                <SelectTrigger className="w-full bg-[#F2F7FC] text-sm font-semibold text-black">
+                <SelectTrigger className="w-full bg-primary-tint text-sm font-semibold text-black">
                   <SelectValue placeholder="Patient Name" />
                 </SelectTrigger>
                 <SelectContent>
                   <div className="flex items-center px-2 pb-2 border-b">
-                    <Search size={16} className="mr-2 text-[#3E79D6]" />
+                    <Search size={16} className="mr-2 text-primary" />
                     <Input
                       placeholder="Search here..."
                       className="h-8 border-none focus-visible:ring-0"
@@ -323,7 +323,7 @@ export default function CreateClaim({
                     onClick={() => setOpenPatientDialog(true)}
                     className="flex items-center w-full hover:bg-gray-100 rounded p-2"
                   >
-                    <Plus size={16} className="mr-2 text-[#3E79D6]" />
+                    <Plus size={16} className="mr-2 text-primary" />
                     Add New Patient
                   </button>
                   {searchLoading ? (
@@ -378,12 +378,12 @@ export default function CreateClaim({
                 value={claimInputs.patientId}
                 onValueChange={(value) => handleSelectChange(value, "patientId")}
               >
-                <SelectTrigger className="w-full bg-[#F2F7FC] text-sm font-semibold text-black">
+                <SelectTrigger className="w-full bg-primary-tint text-sm font-semibold text-black">
                   <SelectValue placeholder="Patient Name" />
                 </SelectTrigger>
                 <SelectContent>
                   <div className="flex items-center px-2 pb-2 border-b">
-                    <Search size={16} className="mr-2 text-[#3E79D6]" />
+                    <Search size={16} className="mr-2 text-primary" />
                     <Input
                       placeholder="Search here..."
                       className="h-8 border-none focus-visible:ring-0"
@@ -396,7 +396,7 @@ export default function CreateClaim({
                     onClick={() => setOpenPatientDialog(true)}
                     className="flex items-center w-full hover:bg-gray-100 rounded p-2"
                   >
-                    <Plus size={16} className="mr-2 text-[#3E79D6]" />
+                    <Plus size={16} className="mr-2 text-primary" />
                     Add New Patient
                   </button>
                   {searchLoading ? (
@@ -450,7 +450,7 @@ export default function CreateClaim({
               value={claimInputs.description}
               onChange={(e) => handleSelectChange(e.target.value, "description")}
               placeholder="Description"
-              className="bg-[#F2F7FC] text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
+              className="bg-primary-tint text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
             />
           ) : (
             <button
@@ -552,13 +552,13 @@ export default function CreateClaim({
             value={claimInputs.additionalNotes}
             onChange={(e) => handleSelectChange(e.target.value, "additionalNotes")}
             placeholder="Additional Notes"
-            className="bg-[#F2F7FC] text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
+            className="bg-primary-tint text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
           />
         </div>
 
         <div className={embedded ? "mt-6 flex justify-end space-x-4" : "mt-6 flex justify-end space-x-4 absolute bottom-5 sm:right-20 right-5"}>
           <Link href="/claims">
-            <Button className="text-[#3E79D6]" variant="outline">
+            <Button className="text-primary" variant="outline">
               Cancel
             </Button>
           </Link>
@@ -567,7 +567,7 @@ export default function CreateClaim({
               disabled={loading}
               onClick={() => handleCreateClaim("DRAFT")}
               variant="outline"
-              className="text-[#3E79D6]"
+              className="text-primary"
             >
               Save as Draft
             </Button>
@@ -577,14 +577,14 @@ export default function CreateClaim({
               <Button
                 disabled={loading}
                 onClick={() => handleCreateClaim("PENDING")}
-                className="bg-[#3E79D6] px-4"
+                className="bg-primary px-4"
               >
                 Create Claim
               </Button>
               <Button
                 disabled={loading}
                 onClick={() => handleCreateClaim()}
-                className="bg-[#3E79D6] px-4"
+                className="bg-primary px-4"
               >
                 Update Draft
               </Button>
@@ -593,7 +593,7 @@ export default function CreateClaim({
             <Button
               disabled={loading}
               onClick={() => handleCreateClaim(claimInputs.status)}
-              className="bg-[#3E79D6] px-4"
+              className="bg-primary px-4"
             >
               {isEditMode ? "Update Claim" : "Create Claim"}
             </Button>

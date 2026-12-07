@@ -32,6 +32,7 @@ import { MultiSelect } from "./MultiSelect";
 import Link from "next/link";
 import { INSURANCE_COMPANIES, statusOptions } from "@/constants/menu";
 import { StatusPill } from "@/components/StatusPill";
+import { TH_STYLE } from "@/lib/tableStyles";
 import { TablePagination } from "@/components/TablePagination";
 import { SearchInput } from "@/components/SearchInput";
 import { FilterSelect } from "@/components/FilterSelect";
@@ -337,13 +338,7 @@ export function DataTable({
 
   const totalPages = Math.ceil(total);
 
-  const thStyle = {
-    position: "sticky" as const,
-    top: 0,
-    backgroundColor: "var(--brand-primary)",
-    color: "white",
-    zIndex: 10,
-  };
+  const thStyle = TH_STYLE;
 
   return (
     <div className="p-4 md:p-5">
@@ -381,7 +376,7 @@ export function DataTable({
         <div className="flex gap-2 items-center">
           <Button
             onClick={() => router.push("/newClaim")}
-            className="bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/90 text-white rounded-lg cursor-pointer"
+            className="bg-primary hover:bg-primary/90 text-white rounded-lg cursor-pointer"
           >
             <Plus className="mr-1 h-4 w-4" /> New Claim
           </Button>
