@@ -4,6 +4,9 @@ import FileDrag from "@/components/FileDrag";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Field } from "@/components/ui/field";
+import { Tabs } from "@/components/Tabs";
 import { Label } from "@/components/ui/label";
 import Cookies from "js-cookie";
 import { toast } from "sonner";
@@ -26,15 +29,13 @@ import {
   getPatientsByParams,
 } from "@/services/patients";
 import { useRouter } from "next/navigation";
-import { Plus, Search, UploadCloud, UserIcon, Building2, CalendarIcon } from "lucide-react";
-import { DatePicker } from "@/components/DatePicker";
+import { ChevronDown, Info, Plus, Search } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useEffect, useState, useRef } from "react";
 import Image from "next/image";
 import { userRound } from "@/assets";
 import PatientFormDialog from "@/components/CreateEdit";
 import LoadingOverlay from "@/components/LoadingOverlay";
-import InputComponent from "./InputComponent";
 import SelectComponent from "./SelectComponent";
 import Link from "next/link";
 import { getUsersDropdown } from "@/services/users";
@@ -225,381 +226,387 @@ export default function CreateClaim({
     }
   };
 
-  // embedded: the page stays open after saving, so leave room below the buttons for the success toasts (bottom-right)
-  return (
-    <div className={embedded ? "relative bg-gray-100 pb-32" : "realtive h-[calc(100vh-80px)] bg-gray-100 overflow-y-scroll"}>
-      <div className="flex justify-start gap-x-10 items-center mt-2 pl-16">
-        <h2 className="text-lg font-semibold">
-          {isEditMode ? "Edit Claim" : "Add New Claim"}
-        </h2>
-        <div className="flex items-center space-x-2 bg-white p-2 rounded-sm shadow-sm">
-          <Checkbox
-            id="isPreAuth"
-            className=""
-            onCheckedChange={(e) => handleSelectChange(e, "isPreAuth")}
-            checked={claimInputs.isPreAuth}
-          />
-          <Label htmlFor="proauth" className="text-sm">
-            Is Pre-Auth Done?
-          </Label>
-        </div>
-      </div>
+  // One at a time: a second click while a save is running is ignored (the button also shows a spinner).
+  const submittingRef = useRef(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const submit = async (key: string, status?: string) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setBusy(key);
+    try {
+      await handleCreateClaim(status);
+    } finally {
+      submittingRef.current = false;
+      setBusy(null);
+    }
+  };
+  const disabled = loading || busy !== null;
 
-      <div className="bg-white rounded-xl shadow-md p-4 w-full max-w-6xl mx-auto mt-4">
-
-        {isUserAdminOrSuperAdmin ? (
-          <>
-            {/* Row 1: Hospital + Patient */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Select value={selectedHospitalId} onValueChange={handleHospitalChange}>
-                <SelectTrigger className="w-full bg-primary-tint text-sm font-semibold text-black">
-                  <div className="flex gap-x-2 items-center">
-                    <Building2 className="w-4 h-4 text-primary" />
-                    <SelectValue placeholder="Select Hospital" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent>
-                  <div className="flex items-center px-2 pb-2 border-b">
-                    <Search size={16} className="mr-2 text-primary" />
-                    <Input
-                      placeholder="Search hospital..."
-                      className="h-8 border-none focus-visible:ring-0 shadow-none"
-                      value={hospitalSearch}
-                      onChange={(e) => setHospitalSearch(e.target.value)}
-                      onKeyDown={(e) => e.stopPropagation()}
-                    />
-                  </div>
-                  <button
-                    onClick={() => setOpenHospitalDialog(true)}
-                    className="flex items-center w-full hover:bg-gray-100 rounded p-2 text-sm"
-                  >
-                    <Plus size={16} className="mr-2 text-primary" />
-                    Add New Hospital
-                  </button>
-                  {selectedHospitalId && (
-                    <button
-                      onClick={() => {
-                        setSelectedHospitalId("");
-                        setClaimInputs((prev) => ({ ...prev, patientId: "" }));
-                      }}
-                      className="flex items-center w-full hover:bg-gray-100 rounded p-2 text-sm text-gray-500"
-                    >
-                      Clear hospital filter
-                    </button>
-                  )}
-                  {hospitalSearchLoading ? (
-                    <div className="text-sm text-gray-400 px-2 py-1">Loading...</div>
-                  ) : hospitals.length ? (
-                    hospitals.map((hospital) => (
-                      <SelectItem key={hospital.id} value={hospital.id}>
-                        {hospital.name}
-                      </SelectItem>
-                    ))
-                  ) : (
-                    <p className="text-sm text-gray-400 px-2 py-1">No hospitals found</p>
-                  )}
-                </SelectContent>
-              </Select>
-
-              <Select
-                value={claimInputs.patientId}
-                onValueChange={(value) => handleSelectChange(value, "patientId")}
-              >
-                <SelectTrigger className="w-full bg-primary-tint text-sm font-semibold text-black">
-                  <SelectValue placeholder="Patient Name" />
-                </SelectTrigger>
-                <SelectContent>
-                  <div className="flex items-center px-2 pb-2 border-b">
-                    <Search size={16} className="mr-2 text-primary" />
-                    <Input
-                      placeholder="Search here..."
-                      className="h-8 border-none focus-visible:ring-0"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      onKeyDown={(e) => e.stopPropagation()}
-                    />
-                  </div>
-                  <button
-                    onClick={() => setOpenPatientDialog(true)}
-                    className="flex items-center w-full hover:bg-gray-100 rounded p-2"
-                  >
-                    <Plus size={16} className="mr-2 text-primary" />
-                    Add New Patient
-                  </button>
-                  {searchLoading ? (
-                    <p className="text-sm text-gray-400 px-2 py-1">Loading...</p>
-                  ) : patients?.length ? (
-                    patients.map((item) => (
-                      <SelectItem key={item.id} value={item.id} className="flex items-center">
-                        <Image src={userRound} alt="User Icon" width={20} height={20} />
-                        {`${item.name}  ${item.hospital?.name ?? ""}`}
-                      </SelectItem>
-                    ))
-                  ) : (
-                    <p className="text-sm text-gray-400 px-2 py-1">
-                      {selectedHospitalId ? "No patients for this hospital" : "No Patients"}
-                    </p>
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Row 2: Doctor + TPA + Insurance */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-              <InputComponent
-                placeHolder={"Dr. Name"}
-                Icon={UserIcon}
-                value={claimInputs.doctorName}
-                onChange={(e) => handleSelectChange(e.target.value, "doctorName")}
-              />
-              <SelectComponent
-                value={claimInputs.tpaName}
-                onValueChange={(value) => handleSelectChange(value, "tpaName")}
-                selectOption={TPA_OPTIONS}
-                Icon={UserIcon}
-                label={"TPA Name"}
-                searchable
-              />
-              <SelectComponent
-                value={claimInputs.insuranceCompany}
-                onValueChange={(value) => handleSelectChange(value, "insuranceCompany")}
-                selectOption={INSURANCE_COMPANIES}
-                Icon={UserIcon}
-                label={"Insurance Company"}
-                searchable
-              />
-            </div>
-          </>
-        ) : (
-          <>
-            {/* Row 1: Patient + Doctor */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Select
-                value={claimInputs.patientId}
-                onValueChange={(value) => handleSelectChange(value, "patientId")}
-              >
-                <SelectTrigger className="w-full bg-primary-tint text-sm font-semibold text-black">
-                  <SelectValue placeholder="Patient Name" />
-                </SelectTrigger>
-                <SelectContent>
-                  <div className="flex items-center px-2 pb-2 border-b">
-                    <Search size={16} className="mr-2 text-primary" />
-                    <Input
-                      placeholder="Search here..."
-                      className="h-8 border-none focus-visible:ring-0"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      onKeyDown={(e) => e.stopPropagation()}
-                    />
-                  </div>
-                  <button
-                    onClick={() => setOpenPatientDialog(true)}
-                    className="flex items-center w-full hover:bg-gray-100 rounded p-2"
-                  >
-                    <Plus size={16} className="mr-2 text-primary" />
-                    Add New Patient
-                  </button>
-                  {searchLoading ? (
-                    <p className="text-sm text-gray-400 px-2 py-1">Loading...</p>
-                  ) : patients?.length ? (
-                    patients.map((item) => (
-                      <SelectItem key={item.id} value={item.id} className="flex items-center">
-                        <Image src={userRound} alt="User Icon" width={20} height={20} />
-                        {item.name}
-                      </SelectItem>
-                    ))
-                  ) : (
-                    <p className="text-sm text-gray-400 px-2 py-1">No Patients</p>
-                  )}
-                </SelectContent>
-              </Select>
-
-              <InputComponent
-                placeHolder={"Dr. Name"}
-                Icon={UserIcon}
-                value={claimInputs.doctorName}
-                onChange={(e) => handleSelectChange(e.target.value, "doctorName")}
-              />
-            </div>
-
-            {/* Row 2: TPA + Insurance */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-              <SelectComponent
-                value={claimInputs.tpaName}
-                onValueChange={(value) => handleSelectChange(value, "tpaName")}
-                selectOption={TPA_OPTIONS}
-                Icon={UserIcon}
-                label={"TPA Name"}
-                searchable
-              />
-              <SelectComponent
-                value={claimInputs.insuranceCompany}
-                onValueChange={(value) => handleSelectChange(value, "insuranceCompany")}
-                selectOption={INSURANCE_COMPANIES}
-                Icon={UserIcon}
-                label={"Insurance Company"}
-                searchable
-              />
-            </div>
-          </>
-        )}
-
-        <div className="my-4">
-          {showDescription || claimInputs.description ? (
-            <textarea
-              value={claimInputs.description}
-              onChange={(e) => handleSelectChange(e.target.value, "description")}
-              placeholder="Description"
-              className="bg-primary-tint text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
-            />
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowDescription(true)}
-              className="flex items-center gap-1 text-sm font-semibold text-blue-600 hover:underline"
-            >
-              <Plus className="w-4 h-4" /> Add description
-            </button>
-          )}
-        </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                 <div className="flex flex-col gap-1">
-          {/* <Label className="text-xs text-gray-500 ml-1">Admission Date</Label> */}
-                <div className="w-full">
-                  <DatePicker2
-                    date={claimInputs.dateOfAdmission ? new Date(claimInputs.dateOfAdmission) : undefined}
-                    onChange={(date) => {
-                      handleSelectChange(date ? date.toISOString() : "", "dateOfAdmission");
-                      // Clear discharge if it's before new admission date
-                      if (date && claimInputs.dateOfDischarge) {
-                        const discharge = new Date(claimInputs.dateOfDischarge);
-                        if (discharge < date) {
-                          handleSelectChange("", "dateOfDischarge");
-                        }
-                      }
-                    }}
-                    placeholder="Admission Date"
-                  />
-                 </div>
-                </div>
-          
-          <InputComponent
-            placeHolder="Diagnosis"
-            Icon={UserIcon}
-            value={claimInputs.diagnosis}
-            onChange={(e) => handleSelectChange(e.target.value, "diagnosis")}
-          />
-          <InputComponent
-            placeHolder="Provisional Amount"
-            Icon={UserIcon}
-            value={claimInputs.provisionalAmount}
-            onChange={(e) => handleSelectChange(e.target.value, "provisionalAmount")}
+  const patientSelect = (
+    <Select value={claimInputs.patientId} onValueChange={(value) => handleSelectChange(value, "patientId")}>
+      <SelectTrigger id="claim-patient" className="w-full bg-neutral-bg">
+        <SelectValue placeholder="Select patient" />
+      </SelectTrigger>
+      <SelectContent>
+        <div className="flex items-center border-b px-2 pb-2">
+          <Search size={16} className="mr-2 text-primary" aria-hidden="true" />
+          <Input
+            placeholder="Search here..."
+            aria-label="Search patients"
+            className="h-8 border-none shadow-none"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            onKeyDown={(e) => e.stopPropagation()}
           />
         </div>
-
-        <PatientFormDialog
-          open={openPatientDialog}
-          onOpenChange={setOpenPatientDialog}
-          onSubmit={handleCreatePatient}
-          defaultData={selectedPatient}
-          isEditMode={!!selectedPatient}
-          hospitals={hospitals}
-          preSelectedHospitalId={selectedHospitalId}
-        />
-
-        <CreateEditUser
-          open={openHospitalDialog}
-          onOpenChange={(isOpen) => {
-            setOpenHospitalDialog(isOpen);
-            if (!isOpen) setNewHospitalUser(null);
-          }}
-          isEditMode={false}
-          title="Add Hospital"
+        <button
+          type="button"
+          onClick={() => setOpenPatientDialog(true)}
+          className="focus-ring flex w-full items-center rounded p-2 text-sm outline-none hover:bg-accent"
         >
-          <CreateUser
-            userData={null}
-            setUserData={setNewHospitalUser}
-            setOpenDialog={setOpenHospitalDialog}
-            fetchUsers={fetchHospitalsDropdown}
-            defaultRole="HOSPITAL"
-            disableRole={true}
-            onSuccess={(createdUser) => {
-              setSelectedHospitalId(createdUser.id);
-              setOpenHospitalDialog(false);
-              fetchHospitalsDropdown();
-            }}
-          />
-        </CreateEditUser>
-
-        {claimInputs?.isPreAuth && (
-          <FileDrag title={"Pre Auth"} multiple remarks={false} onChange={handleFileChange} name={"PRE_AUTH"} claimInputs={asArray(claimInputs?.PRE_AUTH)} />
+          <Plus size={16} className="mr-2 text-primary" aria-hidden="true" />
+          Add New Patient
+        </button>
+        {searchLoading ? (
+          <p className="px-2 py-1 text-sm text-muted-foreground">Loading...</p>
+        ) : patients?.length ? (
+          patients.map((item) => (
+            <SelectItem key={item.id} value={item.id} className="flex items-center">
+              <Image src={userRound} alt="" width={20} height={20} />
+              {isUserAdminOrSuperAdmin ? `${item.name}  ${item.hospital?.name ?? ""}` : item.name}
+            </SelectItem>
+          ))
+        ) : (
+          <p className="px-2 py-1 text-sm text-muted-foreground">
+            {isUserAdminOrSuperAdmin && selectedHospitalId ? "No patients for this hospital" : "No Patients"}
+          </p>
         )}
-        <FileDrag title={"ICP "} multiple remarks={false} onChange={handleFileChange} name={"ICP"} claimInputs={asArray(claimInputs?.ICP)} />
-        <FileDrag title={"Clinic Paper"} multiple remarks={false} onChange={handleFileChange} name={"CLINIC_PAPER"} claimInputs={asArray(claimInputs?.CLINIC_PAPER)} />
-        <FileDrag title={"Past Investigation"} multiple remarks={false} onChange={handleFileChange} name={"PAST_INVESTIGATION"} claimInputs={asArray(claimInputs?.PAST_INVESTIGATION)} />
-        <FileDrag title={"Current Investigation"} multiple remarks={false} onChange={handleFileChange} name={"CURRENT_INVESTIGATION"} claimInputs={asArray(claimInputs?.CURRENT_INVESTIGATION)} />
-        <FileDrag
-          title={"Misc Documents "}
-          multiple={true}
-          onChange={handleFileChange}
-          name={"OTHER"}
-          claimInputs={asArray(claimInputs?.OTHER)}
-          onRemarkChange={(fileName, remark) => setClaimInputs((prev) => setRemark(prev, "OTHER", fileName, remark))}
-        />
+      </SelectContent>
+    </Select>
+  );
 
-        <div className="mt-4">
-          <textarea
-            value={claimInputs.additionalNotes}
-            onChange={(e) => handleSelectChange(e.target.value, "additionalNotes")}
-            placeholder="Additional Notes"
-            className="bg-primary-tint text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
+  const hospitalSelect = (
+    <Select value={selectedHospitalId} onValueChange={handleHospitalChange}>
+      <SelectTrigger id="claim-hospital" className="w-full bg-neutral-bg">
+        <SelectValue placeholder="Select hospital" />
+      </SelectTrigger>
+      <SelectContent>
+        <div className="flex items-center border-b px-2 pb-2">
+          <Search size={16} className="mr-2 text-primary" aria-hidden="true" />
+          <Input
+            placeholder="Search hospital..."
+            aria-label="Search hospitals"
+            className="h-8 border-none shadow-none"
+            value={hospitalSearch}
+            onChange={(e) => setHospitalSearch(e.target.value)}
+            onKeyDown={(e) => e.stopPropagation()}
           />
         </div>
+        <button
+          type="button"
+          onClick={() => setOpenHospitalDialog(true)}
+          className="focus-ring flex w-full items-center rounded p-2 text-sm outline-none hover:bg-accent"
+        >
+          <Plus size={16} className="mr-2 text-primary" aria-hidden="true" />
+          Add New Hospital
+        </button>
+        {selectedHospitalId && (
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedHospitalId("");
+              setClaimInputs((prev) => ({ ...prev, patientId: "" }));
+            }}
+            className="focus-ring flex w-full items-center rounded p-2 text-sm text-muted-foreground outline-none hover:bg-accent"
+          >
+            Clear hospital filter
+          </button>
+        )}
+        {hospitalSearchLoading ? (
+          <div className="px-2 py-1 text-sm text-muted-foreground">Loading...</div>
+        ) : hospitals.length ? (
+          hospitals.map((hospital) => (
+            <SelectItem key={hospital.id} value={hospital.id}>
+              {hospital.name}
+            </SelectItem>
+          ))
+        ) : (
+          <p className="px-2 py-1 text-sm text-muted-foreground">No hospitals found</p>
+        )}
+      </SelectContent>
+    </Select>
+  );
 
-        <div className={embedded ? "mt-6 flex justify-end space-x-4" : "mt-6 flex justify-end space-x-4 absolute bottom-5 sm:right-20 right-5"}>
-          <Link href="/claims">
-            <Button className="text-primary" variant="outline">
-              Cancel
-            </Button>
-          </Link>
-          {claimInputs.status == "" && (
-            <Button
-              disabled={loading}
-              onClick={() => handleCreateClaim("DRAFT")}
-              variant="outline"
-              className="text-primary"
+  const docProps = { multiple: true, remarks: false, onChange: handleFileChange, variant: "dropzone" as const };
+
+  return (
+    <div className={embedded ? "relative pb-8" : "p-4 md:p-5"}>
+      <div className="mx-auto w-full max-w-6xl">
+        {/* Header: title on the left, pre-auth switch on the right */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-bold text-foreground">{isEditMode ? "Edit Claim" : "Add New Claim"}</h2>
+          <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-card">
+            <Checkbox
+              id="isPreAuth"
+              onCheckedChange={(e) => handleSelectChange(e, "isPreAuth")}
+              checked={claimInputs.isPreAuth}
+            />
+            <Label htmlFor="isPreAuth" className="text-sm font-semibold">
+              Is Pre-Auth Done?
+            </Label>
+          </div>
+        </div>
+
+        {!embedded && (
+          <div className="mt-3">
+            <Tabs
+              labels={["Fill Form", "✦ AI Chat"]}
+              activeTab={0}
+              onTabChange={() => {}}
+              disabledTabs={[1]}
+              ariaLabel="Add claim sections"
+            />
+          </div>
+        )}
+
+        <div className="mt-4 w-full rounded-xl bg-card p-4 shadow-card md:p-6">
+          {/* Patient and insurance details */}
+          <div className="grid grid-cols-1 gap-x-4 gap-y-5 md:grid-cols-2">
+            {isUserAdminOrSuperAdmin && (
+              <Field label="Hospital" id="claim-hospital" labelClassName={CAPS_LABEL} injectProps={false} className="md:col-span-2">
+                {hospitalSelect}
+              </Field>
+            )}
+            <Field label="Patient name" id="claim-patient" required requiredMark="asterisk" labelClassName={CAPS_LABEL} injectProps={false}>
+              {patientSelect}
+            </Field>
+            <Field label="Dr. name" id="claim-doctor" required requiredMark="asterisk" labelClassName={CAPS_LABEL}>
+              <Input
+                className="bg-neutral-bg"
+                placeholder="Enter doctor name"
+                value={claimInputs.doctorName}
+                onChange={(e) => handleSelectChange(e.target.value, "doctorName")}
+              />
+            </Field>
+            <Field label="TPA name" id="claim-tpa" labelClassName={CAPS_LABEL} injectProps={false}>
+              <SelectComponent
+                id="claim-tpa"
+                value={claimInputs.tpaName}
+                onValueChange={(value) => handleSelectChange(value, "tpaName")}
+                selectOption={TPA_OPTIONS}
+                label="TPA"
+                placeholder="Select TPA"
+                searchable
+              />
+            </Field>
+            <Field
+              label="Insurance company"
+              id="claim-insurance"
+              helper="Only payers the hospital is empanelled with"
+              labelClassName={CAPS_LABEL}
+              injectProps={false}
             >
+              <SelectComponent
+                id="claim-insurance"
+                aria-describedby="claim-insurance-helper"
+                value={claimInputs.insuranceCompany}
+                onValueChange={(value) => handleSelectChange(value, "insuranceCompany")}
+                selectOption={INSURANCE_COMPANIES}
+                label="company"
+                placeholder="Select company"
+                searchable
+              />
+            </Field>
+          </div>
+
+          {/* Optional description (hidden until asked for, or when the claim already has one) */}
+          <div className="mt-5">
+            {showDescription || claimInputs.description ? (
+              <Field label="Description" id="claim-description" labelClassName={CAPS_LABEL}>
+                <Textarea
+                  className="bg-neutral-bg"
+                  value={claimInputs.description}
+                  onChange={(e) => handleSelectChange(e.target.value, "description")}
+                  placeholder="Description"
+                />
+              </Field>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowDescription(true)}
+                className="focus-ring flex items-center gap-1 rounded text-sm font-semibold text-link outline-none hover:underline"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" /> Add description
+              </button>
+            )}
+          </div>
+
+          <PatientFormDialog
+            open={openPatientDialog}
+            onOpenChange={setOpenPatientDialog}
+            onSubmit={handleCreatePatient}
+            defaultData={selectedPatient}
+            isEditMode={!!selectedPatient}
+            hospitals={hospitals}
+            preSelectedHospitalId={selectedHospitalId}
+          />
+
+          <CreateEditUser
+            open={openHospitalDialog}
+            onOpenChange={(isOpen) => {
+              setOpenHospitalDialog(isOpen);
+              if (!isOpen) setNewHospitalUser(null);
+            }}
+            isEditMode={false}
+            title="Add Hospital"
+          >
+            <CreateUser
+              userData={null}
+              setUserData={setNewHospitalUser}
+              setOpenDialog={setOpenHospitalDialog}
+              fetchUsers={fetchHospitalsDropdown}
+              defaultRole="HOSPITAL"
+              disableRole={true}
+              onSuccess={(createdUser) => {
+                setSelectedHospitalId(createdUser.id);
+                setOpenHospitalDialog(false);
+                fetchHospitalsDropdown();
+              }}
+            />
+          </CreateEditUser>
+
+          {/* Documents. Pre-auth documents show only while "Is Pre-Auth Done?" is ticked; what was uploaded is kept if it is unticked. */}
+          <div className="mt-6">
+            {claimInputs?.isPreAuth && (
+              <FileDrag title="Pre-auth documents" name="PRE_AUTH" claimInputs={asArray(claimInputs?.PRE_AUTH)} {...docProps} />
+            )}
+            <FileDrag title="ICP" name="ICP" claimInputs={asArray(claimInputs?.ICP)} {...docProps} />
+            <FileDrag title="Clinic Paper" name="CLINIC_PAPER" claimInputs={asArray(claimInputs?.CLINIC_PAPER)} {...docProps} />
+            <FileDrag title="Past Investigation" name="PAST_INVESTIGATION" claimInputs={asArray(claimInputs?.PAST_INVESTIGATION)} {...docProps} />
+            <FileDrag title="Current Investigation" name="CURRENT_INVESTIGATION" claimInputs={asArray(claimInputs?.CURRENT_INVESTIGATION)} {...docProps} />
+            <FileDrag
+              title="MIC Documents"
+              name="OTHER"
+              claimInputs={asArray(claimInputs?.OTHER)}
+              {...docProps}
+              remarks={undefined}
+              onRemarkChange={(fileName, remark) => setClaimInputs((prev) => setRemark(prev, "OTHER", fileName, remark))}
+            />
+          </div>
+
+          <Field label="Additional notes" id="claim-notes" labelClassName={CAPS_LABEL}>
+            <Textarea
+              rows={1}
+              className="min-h-12 bg-neutral-bg"
+              value={claimInputs.additionalNotes}
+              onChange={(e) => handleSelectChange(e.target.value, "additionalNotes")}
+            />
+          </Field>
+
+          {/* Claim information */}
+          <section aria-labelledby="claim-info-heading" className="mt-6 rounded-xl bg-primary-tint p-4">
+            <h3 id="claim-info-heading" className="sr-only">
+              Claim information
+            </h3>
+            <p className="mb-4 flex items-start gap-2 text-xs text-primary-pressed">
+              <Info className="mt-px size-4 shrink-0" aria-hidden="true" />
+              This field is view-only in Phase 1. You will be able to add a valuation option in a later release.
+            </p>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2">
+              <ViewOnlyField id="claim-payer-type" label="Payer type" placeholder="Select" dropdown />
+              <ViewOnlyField id="claim-policy" label="Beneficiary / policy number" placeholder="As on the card" />
+              <ViewOnlyField id="claim-admission-type" label="Admission type" placeholder="Select" dropdown />
+              <Field label="Admission date" id="claim-admission-date" labelClassName={CAPS_LABEL} injectProps={false}>
+                <DatePicker2
+                  id="claim-admission-date"
+                  date={claimInputs.dateOfAdmission ? new Date(claimInputs.dateOfAdmission) : undefined}
+                  onChange={(date) => {
+                    handleSelectChange(date ? date.toISOString() : "", "dateOfAdmission");
+                    // Clear discharge if it's before new admission date
+                    if (date && claimInputs.dateOfDischarge) {
+                      const discharge = new Date(claimInputs.dateOfDischarge);
+                      if (discharge < date) {
+                        handleSelectChange("", "dateOfDischarge");
+                      }
+                    }
+                  }}
+                  placeholder="dd-mm-yyyy"
+                />
+              </Field>
+              <ViewOnlyField id="claim-room" label="Room category" value="General ward" dropdown />
+              <ViewOnlyField id="claim-procedure" label="Procedure / package" value="From payer package master" dropdown />
+              <Field label="Diagnosis" id="claim-diagnosis" labelClassName={CAPS_LABEL}>
+                <Input
+                  placeholder="e.g. Cholelithiasis"
+                  value={claimInputs.diagnosis}
+                  onChange={(e) => handleSelectChange(e.target.value, "diagnosis")}
+                />
+              </Field>
+              <Field label="Estimate (Rs)" id="claim-estimate" labelClassName={CAPS_LABEL}>
+                <Input
+                  placeholder="Total of all heads"
+                  value={claimInputs.provisionalAmount}
+                  onChange={(e) => handleSelectChange(e.target.value, "provisionalAmount")}
+                />
+              </Field>
+            </div>
+          </section>
+        </div>
+
+        {/* Actions */}
+        <div className="mt-4 flex flex-wrap justify-end gap-3">
+          <Button variant="outline" asChild>
+            <Link href="/claims">Cancel</Link>
+          </Button>
+          {claimInputs.status == "" && (
+            <Button variant="secondary" disabled={disabled} loading={busy === "draft"} onClick={() => submit("draft", "DRAFT")}>
               Save as Draft
             </Button>
           )}
           {claimInputs.status === "DRAFT" ? (
             <>
-              <Button
-                disabled={loading}
-                onClick={() => handleCreateClaim("PENDING")}
-                className="bg-primary px-4"
-              >
+              <Button disabled={disabled} loading={busy === "create"} onClick={() => submit("create", "PENDING")}>
                 Create Claim
               </Button>
-              <Button
-                disabled={loading}
-                onClick={() => handleCreateClaim()}
-                className="bg-primary px-4"
-              >
+              <Button disabled={disabled} loading={busy === "update"} onClick={() => submit("update")}>
                 Update Draft
               </Button>
             </>
           ) : (
-            <Button
-              disabled={loading}
-              onClick={() => handleCreateClaim(claimInputs.status)}
-              className="bg-primary px-4"
-            >
-              {isEditMode ? "Update Claim" : "Create Claim"}
+            <Button disabled={disabled} loading={busy === "create"} onClick={() => submit("create", claimInputs.status)}>
+              {isEditMode ? "Update Claim" : "Create"}
             </Button>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+const CAPS_LABEL = "text-xs font-bold uppercase tracking-wide";
+
+// A control shown for information only (no state, not sent with the claim). Read-only inputs stay focusable and are announced as read-only.
+function ViewOnlyField({
+  id,
+  label,
+  value = "",
+  placeholder,
+  dropdown = false,
+}: {
+  id: string;
+  label: string;
+  value?: string;
+  placeholder?: string;
+  dropdown?: boolean;
+}) {
+  return (
+    <Field label={label} id={id} labelClassName={CAPS_LABEL} injectProps={false}>
+      <div className="relative">
+        <Input id={id} readOnly aria-readonly="true" value={value} placeholder={placeholder} className={dropdown ? "bg-background pr-9" : "bg-background"} />
+        {dropdown && (
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        )}
+      </div>
+    </Field>
   );
 }

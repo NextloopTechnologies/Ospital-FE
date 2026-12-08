@@ -15,6 +15,7 @@ import { RadioGroup } from "@/components/ui/radio-group";
 import { StatusChip, STATUS_TONE_ICONS, type StatusTone } from "@/components/ui/status-chip";
 import { StatusPill } from "@/components/StatusPill";
 import { Tabs } from "@/components/Tabs";
+import FileDrag from "@/components/FileDrag";
 import { Table, TableBody, TableEmpty, TableHead, TableHeader, TableRow, TableSkeletonRows, TableSortHead } from "@/components/ui/table";
 import { DialogBody, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import { Toaster, TOAST_CLASSES } from "@/components/ui/sonner";
@@ -390,6 +391,81 @@ describe("old styles are gone from migrated screens", () => {
     const ui = walk(dir("components/ui"));
     const offenders = ui.filter((f) => /#[0-9a-fA-F]{3,8}\b/.test(readFileSync(f, "utf8")));
     assert.deepEqual(offenders, []);
+  });
+});
+
+// ---------------------------------------------------------------- Add New Claim form
+
+describe("Field required marks", () => {
+  it("asterisk mark is hidden from screen readers and read out as required", () => {
+    const html = render(h(Field, { label: "Patient name", id: "p", required: true, requiredMark: "asterisk" }, h(Input, null)));
+    assert.match(html, /<span aria-hidden="true" class="ml-1 text-critical">\*<\/span>/);
+    assert.match(html, /sr-only[^>]*> \(required\)/);
+    assert.doesNotMatch(html, /Required/);
+  });
+
+  it("injectProps=false leaves the control untouched so a composite control can take the id itself", () => {
+    const html = render(h(Field, { label: "TPA", id: "t", helper: "hint", injectProps: false }, h("button", { id: "t", "aria-describedby": "t-helper" }, "Select")));
+    assert.equal(html.match(/id="t"/g)?.length, 1);
+    assert.match(html, /<label[^>]*for="t"/);
+    assert.match(html, /id="t-helper"/);
+  });
+});
+
+describe("FileDrag dropzone (claim form)", () => {
+  const noop = () => {};
+
+  it("shows the title above a full-width dashed teal upload button", () => {
+    const html = render(h(FileDrag, { title: "ICP", name: "ICP", variant: "dropzone", onChange: noop, claimInputs: [] }));
+    assert.match(html, /uppercase[^>]*>ICP</);
+    assert.match(html, /<button type="button"[^>]*aria-labelledby=/);
+    assert.match(html, /border-dashed border-primary/);
+    assert.match(html, /w-full/);
+    assert.match(html, /Upload doc/);
+    assert.doesNotMatch(html, /#[0-9a-f]{6}/i);
+  });
+
+  it("the hidden file input keeps the type filter and multiple selection", () => {
+    const html = render(h(FileDrag, { title: "ICP", name: "ICP", variant: "dropzone", multiple: true, onChange: noop, claimInputs: [] }));
+    assert.match(html, /accept="[^"]+"/);
+    assert.match(html, /multiple=""/);
+    assert.match(html, /aria-label="Upload ICP"/);
+  });
+
+  it("the default (popup) variant keeps its compact bar", () => {
+    const html = render(h(FileDrag, { title: "Query reply", name: "Q", onChange: noop, claimInputs: [] }));
+    assert.match(html, />Upload</);
+    assert.doesNotMatch(html, /Upload doc/);
+    assert.doesNotMatch(html, /blue-/);
+  });
+});
+
+describe("Add New Claim form source", () => {
+  const source = read("components/CreateClaim.tsx");
+
+  it("shows Pre-auth documents only while Is Pre-Auth Done? is ticked, and never clears them", () => {
+    assert.match(source, /claimInputs\?\.isPreAuth && \(\s*<FileDrag title="Pre-auth documents"/);
+    assert.doesNotMatch(source, /PRE_AUTH: ""/);
+  });
+
+  it("the pre-auth label points at the checkbox", () => {
+    assert.match(source, /id="isPreAuth"/);
+    assert.match(source, /htmlFor="isPreAuth"/);
+  });
+
+  it("keeps the same submit statuses", () => {
+    for (const call of ['submit("draft", "DRAFT")', 'submit("create", "PENDING")', 'submit("update")', 'submit("create", claimInputs.status)']) {
+      assert.ok(source.includes(call), call);
+    }
+  });
+
+  it("ignores a second click while a save is running", () => {
+    assert.match(source, /if \(submittingRef\.current\) return;/);
+    assert.match(source, /disabled=\{disabled\}/);
+  });
+
+  it("uses no hardcoded colours", () => {
+    assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b|-(blue|gray|red)-\d{2,3}/);
   });
 });
 

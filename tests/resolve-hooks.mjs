@@ -32,6 +32,16 @@ export async function resolve(specifier, context, nextResolve) {
   } catch (error) {
     // directory import such as "../assets" -> "../assets/index.ts" (bundler-style resolution)
     if (error?.code === "ERR_UNSUPPORTED_DIR_IMPORT") return nextResolve(`${specifier.replace(/\/$/, "")}/index.ts`, context);
+    // extensionless relative import such as "./ImagePreview" -> "./ImagePreview.tsx" (bundler-style resolution)
+    if (error?.code === "ERR_MODULE_NOT_FOUND" && specifier.startsWith(".")) {
+      for (const suffix of [".ts", ".tsx", ".js", "/index.ts", "/index.tsx"]) {
+        try {
+          return await nextResolve(`${specifier}${suffix}`, context);
+        } catch {
+          // try the next suffix
+        }
+      }
+    }
     throw error;
   }
 }
