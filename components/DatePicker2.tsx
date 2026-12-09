@@ -17,6 +17,7 @@ export function DatePicker2({
   placeholder = "Select Date",
   className = "",
   disableBefore,
+  id,
 }: {
   date: Date | undefined;
   onChange: (date: Date | undefined) => void;
@@ -24,6 +25,8 @@ export function DatePicker2({
   placeholder?: string;
   className?: string;
   disableBefore?: Date;
+  /** id of the button, so a <label htmlFor> can point at it. */
+  id?: string;
 }) {
   const [open, setOpen] = React.useState(false);
 
@@ -37,6 +40,7 @@ export function DatePicker2({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
           variant="outline"
           className={cn(
             "w-full justify-start text-left font-normal bg-background text-sm text-foreground border border-input hover:bg-accent",

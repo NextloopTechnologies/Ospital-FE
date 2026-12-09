@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { UploadCloud, Folder, Image, X } from "lucide-react";
+import { ArrowUp, UploadCloud, Folder, Image } from "lucide-react";
 import ImagePreview from "./ImagePreview";
 import { getFileIconType } from "@/lib/utils";
 import { DOCUMENT_FILE_ACCEPT } from "@/services/files";
@@ -13,6 +13,11 @@ interface FileDropzoneProps {
   claimInputs?: any;
   /** Show a note input per file. Defaults to `multiple` (misc slots need notes). */
   remarks?: boolean;
+  /**
+   * "inline" (default): compact bar with the title and an Upload link (popups).
+   * "dropzone": title above a full-width dashed upload area (claim form).
+   */
+  variant?: "inline" | "dropzone";
 }
 
 const FileDrag: React.FC<FileDropzoneProps> = ({
@@ -23,7 +28,9 @@ const FileDrag: React.FC<FileDropzoneProps> = ({
   name,
   claimInputs,
   remarks,
+  variant = "inline",
 }) => {
+  const labelId = React.useId();
   const showRemarks = remarks ?? multiple;
   // const [files, setFiles] = useState<File[]>([]);
   const [files, setFiles] = useState<any[]>([]);
@@ -66,13 +73,13 @@ const FileDrag: React.FC<FileDropzoneProps> = ({
   }
 }, [claimInputs]);
 
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleDrop = (e: React.DragEvent<HTMLElement>) => {
     e.preventDefault();
     setIsDragging(false);
     handleFiles(e.dataTransfer.files);
   };
 
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleDragOver = (e: React.DragEvent<HTMLElement>) => {
     e.preventDefault();
     setIsDragging(true);
   };
@@ -154,108 +161,132 @@ const getDisplayName = (file: any) => {
   }
   return "";
 };
+  const dropHandlers = { onDragOver: handleDragOver, onDragLeave: handleDragLeave, onDrop: handleDrop };
+
+  const hiddenInput = (
+    <input
+      type="file"
+      accept={DOCUMENT_FILE_ACCEPT}
+      multiple={multiple}
+      hidden
+      ref={inputRef}
+      aria-label={`Upload ${title.trim()}`}
+      onChange={handleInputChange}
+    />
+  );
+
+  const fileList =
+    files.length > 0 ? (
+      <div className="flex flex-wrap items-center gap-4 p-4">
+        {files?.map((file, index) => (
+          <div key={index} className="relative text-center">
+            <div
+              onClick={() => handleFileClick(file)}
+              className="cursor-pointer rounded border bg-card p-2"
+              title={getDisplayName(file)}
+            >
+              {file?.type?.startsWith("image/") ? (
+                <Image className="mx-auto h-10 w-10 text-primary" aria-hidden="true" />
+              ) : (
+                <Folder className="mx-auto h-10 w-10 text-primary" aria-hidden="true" />
+              )}
+            </div>
+            <div className="mt-1 max-w-[80px] truncate text-xs" title={getDisplayName(file)}>
+              {getDisplayName(file)}
+            </div>
+            {showRemarks && (
+              <input
+                type="text"
+                placeholder="Add note..."
+                maxLength={30}
+                aria-label={`Note for ${getDisplayName(file)}`}
+                defaultValue={file?.remark && file.remark !== "custom remark" ? file.remark : ""}
+                onChange={(e) => onRemarkChange?.(file?.fileName || file?.name, e.target.value)}
+                className={`mt-1 w-[80px] rounded border bg-background px-1 py-0.5 text-xs ${
+                  !file?.remark || file?.remark === "custom remark" ? "border-critical" : "border-input"
+                }`}
+                onClick={(e) => e.stopPropagation()} // prevent file open on click
+                title={file?.remark || ""}
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => removeFile(index, file)}
+              aria-label={`Remove ${getDisplayName(file)}`}
+              className="focus-ring absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-card text-xs font-bold text-critical shadow outline-none"
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+        ))}
+      </div>
+    ) : null;
+
+  const preview = (
+    <ImagePreview
+      open={modalOpen}
+      onClose={() => setModalOpen(false)}
+      file={imagePreview.fileURL}
+      documentName={imagePreview.file}
+    />
+  );
+
+  if (variant === "dropzone") {
+    return (
+      <div className="mb-5 w-full max-w-full">
+        <p id={labelId} className="mb-2 text-xs font-bold uppercase tracking-wide text-foreground">
+          {title}
+        </p>
+        <button
+          type="button"
+          aria-labelledby={labelId}
+          onClick={() => inputRef.current?.click()}
+          {...dropHandlers}
+          className={`focus-ring flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-primary px-4 py-3 text-xs font-bold uppercase tracking-wide text-primary-pressed outline-none transition-colors hover:bg-primary-tint/70 pointer-coarse:min-h-12 ${
+            isDragging ? "bg-primary-tint ring-2 ring-primary" : "bg-primary-tint/50"
+          }`}
+        >
+          <ArrowUp className="size-4" aria-hidden="true" />
+          {isDragging ? `Drop file${multiple ? "s" : ""} here` : "Upload doc"}
+        </button>
+        {hiddenInput}
+        {fileList}
+        {preview}
+      </div>
+    );
+  }
+
   return (
-    <div className="border rounded-md bg-blue-50 p-0 w-full max-w-full mb-3">
+    <div className="mb-3 w-full max-w-full rounded-md border bg-primary-tint p-0">
       {/* Header */}
       <div
-        className={`w-full min-h-[50px] rounded-md p-4 flex items-center justify-center transition-all duration-200 cursor-pointer 
-          ${isDragging
-            ? "border-2 border-dashed border-blue-400 bg-blue-50"
-            : "bg-primary-tint border border-gray-200"
-          }`}
+        className={`flex min-h-[50px] w-full cursor-pointer items-center justify-center rounded-md p-4 transition-all duration-200 ${
+          isDragging ? "border-2 border-dashed border-primary bg-primary-tint" : "border bg-primary-tint"
+        }`}
         onClick={() => inputRef.current.click()}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
+        {...dropHandlers}
       >
         {isDragging ? (
-          <div className="text-center text-blue-500">
-            <UploadCloud className="w-6 h-6 mx-auto mb-1" />
+          <div className="text-center text-primary">
+            <UploadCloud className="mx-auto mb-1 h-6 w-6" aria-hidden="true" />
             Drop file{multiple ? "s" : ""} here
           </div>
         ) : (
-          <div className="flex justify-between items-center  w-full">
-            <div className="flex items-center justify-between gap-2 text-sm font-semibold text-gray-700">
-              <Folder className="h-5 w-5 text-blue-500" />
+          <div className="flex w-full items-center justify-between">
+            <div className="flex items-center justify-between gap-2 text-sm font-semibold text-foreground">
+              <Folder className="h-5 w-5 text-primary" aria-hidden="true" />
               {title}
             </div>
-            <button
-              // onClick={openFileDialog}
-              className="text-sm text-blue-600 hover:underline flex items-center justify-between gap-1"
-            >
-              <UploadCloud className="h-4 w-4" />
+            <button type="button" className="focus-ring flex items-center justify-between gap-1 rounded text-sm font-semibold text-link outline-none hover:underline">
+              <UploadCloud className="h-4 w-4" aria-hidden="true" />
               Upload
             </button>
-            <input
-              type="file"
-              accept={DOCUMENT_FILE_ACCEPT}
-              multiple={multiple}
-              hidden
-              ref={inputRef}
-              onChange={handleInputChange}
-            />
           </div>
         )}
+        {hiddenInput}
       </div>
-
-      {/* File Preview */}
-      {files.length > 0 && (
-        <div className="p-4 flex gap-4 items-center flex-wrap">
-          {files?.map((file, index) => (
-            <div key={index} className="text-center relative">
-              <div
-                onClick={() => handleFileClick(file)}
-                className="border p-2 rounded"
-                  title={getDisplayName(file)}
-              >
-                {file?.type?.startsWith("image/") ? (
-                  <Image className="h-10 w-10 text-blue-500 mx-auto" />
-                ) : (
-                  <Folder className="h-10 w-10 text-blue-400 mx-auto" />
-                )}
-              </div>
-              <div className="text-xs mt-1 truncate max-w-[80px]"
-                title={getDisplayName(file)}
-                  >
-                {/* {file?.name} */}
-                 {/* {file?.name || file?.fileName || ""} */}
-                 {getDisplayName(file)}
-
-              </div>
-                 {showRemarks && (
-                  <input
-                    type="text"
-                    placeholder="Add note..."
-                     maxLength={30}
-                    defaultValue={file?.remark && file.remark !== "custom remark" ? file.remark : ""}
-                    onChange={(e) => onRemarkChange?.(file?.fileName || file?.name, e.target.value)}
-                    // className="text-xs mt-1 w-[80px] border border-gray-300 rounded px-1 py-0.5 outline-blue-300 bg-white"
-                    className={`text-xs mt-1 w-[80px] border rounded px-1 py-0.5 outline-blue-300 bg-white
-                    ${!file?.remark || file?.remark === "custom remark" 
-                    ? "border-red-400" 
-                    : "border-gray-300"
-                    }`}
-                    onClick={(e) => e.stopPropagation()} // prevent file open on click
-                    title={file?.remark || ""}
-                  />
-                )}
-              <span
-                onClick={() => removeFile(index, file)}
-                className="cursor-pointer text-sm absolute -top-2 -right-1 text-red-500"
-              >
-                X
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <ImagePreview
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        file={imagePreview.fileURL}
-        documentName={imagePreview.file}
-      />
+      {fileList}
+      {preview}
     </div>
   );
 };
