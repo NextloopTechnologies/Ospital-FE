@@ -31,7 +31,7 @@ import {
 import { useRouter } from "next/navigation";
 import { ChevronDown, Info, Plus, Search } from "lucide-react";
 import { useParams } from "next/navigation";
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import Image from "next/image";
 import { userRound } from "@/assets";
 import PatientFormDialog from "@/components/CreateEdit";
@@ -43,6 +43,19 @@ import { bulkDeleteFiles } from "@/services/files";
 import CreateEditUser from "@/components/CreateEditUser";
 import CreateUser from "@/components/CreateUser";
 import { DatePicker2 } from "./DatePicker2";
+import AiChatPanel from "@/components/claim-chat/AiChatPanel";
+import CapturedPanel from "@/components/claim-chat/CapturedPanel";
+import { useClaimChat } from "@/components/claim-chat/useClaimChat";
+import {
+  ADMISSION_TYPES,
+  DEFAULT_ROOM,
+  PAYER_TYPES,
+  ROOM_CATEGORIES,
+  isDraftFilled,
+  missingRequired,
+  requiredProgress,
+  type DraftKey,
+} from "@/lib/claimDraft";
 
 export default function CreateClaim({
   handleCreateClaim,
@@ -125,7 +138,15 @@ export default function CreateClaim({
     fetchHospitalsDropdown();
   }, [debouncedHospitalSearchTerm]);
 
+  // The AI Chat tab exists only when creating a claim. Both tabs read and write the same claimInputs.
+  const aiEnabled = !isEditMode && !embedded;
+  const [activeTab, setActiveTab] = useState(0);
+  const [showRequiredErrors, setShowRequiredErrors] = useState(false);
+  // fields the user typed or picked by hand: the AI chat never overwrites these
+  const manualKeys = useRef<Set<string>>(new Set(claimInputs.patientId ? ["patientId"] : []));
+
   const handleSelectChange = (value: string | boolean, name: string) => {
+    manualKeys.current.add(name);
     setClaimInputs((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -186,6 +207,7 @@ export default function CreateClaim({
       const response = await createPatient(dataToSend);
       if (response.status == 201) {
         fetchPatients();
+        manualKeys.current.add("patientId");
         setClaimInputs((prev) => ({ ...prev, patientId: response?.data?.id }));
       }
     } catch (error: any) {
@@ -194,6 +216,48 @@ export default function CreateClaim({
       setLoading(false);
     }
   };
+
+  // Finds the real patient for a name heard by the AI chat. Only one exact (case-insensitive) match is accepted,
+  // so a claim is never attached to a similar-looking patient by mistake.
+  const resolvePatient = useCallback(
+    async (name: string) => {
+      const query: any = { sortOrder: "desc", search: name };
+      if (selectedHospitalId) query.hospitalId = selectedHospitalId;
+      const res = await getPatientsByDropdownParams(query);
+      const list: any[] = res?.status == 200 && Array.isArray(res.data) ? res.data : [];
+      const wanted = name.trim().toLowerCase();
+      const exact = list.filter((p) => String(p?.name ?? "").trim().toLowerCase() === wanted);
+      if (exact.length !== 1) return null;
+      const found = exact[0];
+      setPatients((prev) => (prev.some((p) => p.id === found.id) ? prev : [...prev, found]));
+      return { id: found.id as string, name: found.name as string };
+    },
+    [selectedHospitalId],
+  );
+
+  const chat = useClaimChat({
+    claimInputs,
+    setClaimInputs,
+    resolvePatient,
+    manualKeys: manualKeys.current,
+  });
+
+  const patientLabel = patients.find((p) => p.id === claimInputs.patientId)?.name ?? "";
+  const progress = requiredProgress(claimInputs);
+  // Create needs all seven required fields for a new claim. Editing an existing claim keeps its old rules,
+  // because those claims have no payer, policy or admission-type values to fill in.
+  const createBlocked = aiEnabled && !progress.complete;
+
+  const reviewInForm = () => {
+    const missing = missingRequired(claimInputs);
+    setShowRequiredErrors(missing.length > 0);
+    if (!claimInputs.patientId && claimInputs.patientNameDraft) setSearchTerm(claimInputs.patientNameDraft);
+    setActiveTab(0);
+    if (missing.length) toast.info(`Still needed: ${missing.map((f) => f.label).join(", ")}`);
+  };
+
+  const requiredError = (key: DraftKey, message: string) =>
+    aiEnabled && showRequiredErrors && !isDraftFilled(claimInputs, key) ? message : undefined;
 
   const handleFileChange = async (value, name, multiple) => {
     if (name == "remove") {
@@ -361,15 +425,28 @@ export default function CreateClaim({
           <div className="mt-3">
             <Tabs
               labels={["Fill Form", "✦ AI Chat"]}
-              activeTab={0}
-              onTabChange={() => {}}
-              disabledTabs={[1]}
+              activeTab={aiEnabled ? activeTab : 0}
+              onTabChange={setActiveTab}
+              disabledTabs={aiEnabled ? [] : [1]}
               ariaLabel="Add claim sections"
             />
           </div>
         )}
 
-        <div className="mt-4 w-full rounded-xl bg-card p-4 shadow-card md:p-6">
+        {aiEnabled && activeTab === 1 && (
+          <div role="tabpanel" aria-label="AI Chat" className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_17rem] lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <AiChatPanel chat={chat} className="h-[36rem] md:h-[40rem] md:max-h-[72vh]" />
+            <CapturedPanel
+              claimInputs={claimInputs}
+              patientLabel={patientLabel}
+              onReview={reviewInForm}
+              className="md:h-[40rem] md:max-h-[72vh]"
+            />
+          </div>
+        )}
+
+        {/* Fill Form stays mounted while AI Chat is open, so nothing typed or uploaded is lost */}
+        <div hidden={aiEnabled && activeTab === 1} className="mt-4 w-full rounded-xl bg-card p-4 shadow-card md:p-6">
           {/* Patient and insurance details */}
           <div className="grid grid-cols-1 gap-x-4 gap-y-5 md:grid-cols-2">
             {isUserAdminOrSuperAdmin && (
@@ -377,10 +454,25 @@ export default function CreateClaim({
                 {hospitalSelect}
               </Field>
             )}
-            <Field label="Patient name" id="claim-patient" required requiredMark="asterisk" labelClassName={CAPS_LABEL} injectProps={false}>
+            <Field
+              label="Patient name"
+              id="claim-patient"
+              required
+              requiredMark="asterisk"
+              labelClassName={CAPS_LABEL}
+              injectProps={false}
+              error={requiredError("patient", "Select a patient")}
+            >
               {patientSelect}
             </Field>
-            <Field label="Dr. name" id="claim-doctor" required requiredMark="asterisk" labelClassName={CAPS_LABEL}>
+            <Field
+              label="Dr. name"
+              id="claim-doctor"
+              required
+              requiredMark="asterisk"
+              labelClassName={CAPS_LABEL}
+              error={requiredError("doctor", "Enter the doctor's name")}
+            >
               <Input
                 className="bg-neutral-bg"
                 placeholder="Enter doctor name"
@@ -513,10 +605,78 @@ export default function CreateClaim({
               This field is view-only in Phase 1. You will be able to add a valuation option in a later release.
             </p>
             <div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-2">
-              <ViewOnlyField id="claim-payer-type" label="Payer type" placeholder="Select" dropdown />
-              <ViewOnlyField id="claim-policy" label="Beneficiary / policy number" placeholder="As on the card" />
-              <ViewOnlyField id="claim-admission-type" label="Admission type" placeholder="Select" dropdown />
-              <Field label="Admission date" id="claim-admission-date" labelClassName={CAPS_LABEL} injectProps={false}>
+              {aiEnabled ? (
+                <>
+                  <Field
+                    label="Payer type"
+                    id="claim-payer-type"
+                    required
+                    requiredMark="asterisk"
+                    labelClassName={CAPS_LABEL}
+                    injectProps={false}
+                    error={requiredError("payerType", "Select the payer type")}
+                  >
+                    <SelectComponent
+                      id="claim-payer-type"
+                      value={claimInputs.payerType ?? ""}
+                      onValueChange={(value) => handleSelectChange(value, "payerType")}
+                      selectOption={PAYER_TYPES}
+                      label="payer type"
+                      placeholder="Select"
+                      className="w-full justify-between bg-background text-foreground"
+                    />
+                  </Field>
+                  <Field
+                    label="Beneficiary / policy number"
+                    id="claim-policy"
+                    required
+                    requiredMark="asterisk"
+                    labelClassName={CAPS_LABEL}
+                    error={requiredError("policyNumber", "Enter the policy or beneficiary number")}
+                  >
+                    <Input
+                      className="bg-background"
+                      placeholder="As on the card"
+                      value={claimInputs.policyNumber ?? ""}
+                      onChange={(e) => handleSelectChange(e.target.value, "policyNumber")}
+                    />
+                  </Field>
+                  <Field
+                    label="Admission type"
+                    id="claim-admission-type"
+                    required
+                    requiredMark="asterisk"
+                    labelClassName={CAPS_LABEL}
+                    injectProps={false}
+                    error={requiredError("admissionType", "Select the admission type")}
+                  >
+                    <SelectComponent
+                      id="claim-admission-type"
+                      value={claimInputs.admissionType ?? ""}
+                      onValueChange={(value) => handleSelectChange(value, "admissionType")}
+                      selectOption={ADMISSION_TYPES}
+                      label="admission type"
+                      placeholder="Select"
+                      className="w-full justify-between bg-background text-foreground"
+                    />
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <ViewOnlyField id="claim-payer-type" label="Payer type" placeholder="Select" dropdown />
+                  <ViewOnlyField id="claim-policy" label="Beneficiary / policy number" placeholder="As on the card" />
+                  <ViewOnlyField id="claim-admission-type" label="Admission type" placeholder="Select" dropdown />
+                </>
+              )}
+              <Field
+                label="Admission date"
+                id="claim-admission-date"
+                required={aiEnabled}
+                requiredMark="asterisk"
+                labelClassName={CAPS_LABEL}
+                injectProps={false}
+                error={requiredError("admittedOn", "Pick the admission date")}
+              >
                 <DatePicker2
                   id="claim-admission-date"
                   date={claimInputs.dateOfAdmission ? new Date(claimInputs.dateOfAdmission) : undefined}
@@ -533,9 +693,30 @@ export default function CreateClaim({
                   placeholder="dd-mm-yyyy"
                 />
               </Field>
-              <ViewOnlyField id="claim-room" label="Room category" value="General ward" dropdown />
+              {aiEnabled ? (
+                <Field label="Room category" id="claim-room" labelClassName={CAPS_LABEL} injectProps={false}>
+                  <SelectComponent
+                    id="claim-room"
+                    value={claimInputs.roomCategory ?? DEFAULT_ROOM}
+                    onValueChange={(value) => handleSelectChange(value, "roomCategory")}
+                    selectOption={ROOM_CATEGORIES}
+                    label="room category"
+                    placeholder="Select"
+                    className="w-full justify-between bg-background text-foreground"
+                  />
+                </Field>
+              ) : (
+                <ViewOnlyField id="claim-room" label="Room category" value="General ward" dropdown />
+              )}
               <ViewOnlyField id="claim-procedure" label="Procedure / package" value="From payer package master" dropdown />
-              <Field label="Diagnosis" id="claim-diagnosis" labelClassName={CAPS_LABEL}>
+              <Field
+                label="Diagnosis"
+                id="claim-diagnosis"
+                required={aiEnabled}
+                requiredMark="asterisk"
+                labelClassName={CAPS_LABEL}
+                error={requiredError("diagnosis", "Enter the diagnosis")}
+              >
                 <Input
                   placeholder="e.g. Cholelithiasis"
                   value={claimInputs.diagnosis}
@@ -573,11 +754,21 @@ export default function CreateClaim({
               </Button>
             </>
           ) : (
-            <Button disabled={disabled} loading={busy === "create"} onClick={() => submit("create", claimInputs.status)}>
+            <Button
+              disabled={disabled || createBlocked}
+              aria-describedby={createBlocked ? "create-hint" : undefined}
+              loading={busy === "create"}
+              onClick={() => submit("create", claimInputs.status)}
+            >
               {isEditMode ? "Update Claim" : "Create"}
             </Button>
           )}
         </div>
+        {createBlocked && (
+          <p id="create-hint" className="mt-2 text-right text-xs text-muted-foreground">
+            Complete the {progress.total - progress.done} remaining required {progress.total - progress.done === 1 ? "field" : "fields"} to enable Create.
+          </p>
+        )}
       </div>
     </div>
   );

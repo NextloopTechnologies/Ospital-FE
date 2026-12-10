@@ -31,6 +31,7 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import CreateClaim from "@/components/CreateClaim";
 import { startOfTodayISO } from "@/lib/utils";
 import { CLAIM_DOC_TYPES, collectDocuments } from "@/lib/claimDocuments";
+import { omitUiOnly } from "@/lib/claimDraft";
 
 export default function NewClaimsContent() {
   const [loading, setLoading] = useState(false);
@@ -75,7 +76,8 @@ const handleCreateClaim = async (value = null) => {
 
     const documents = collectDocuments(claimInputs, CLAIM_DOC_TYPES);
 
-    const payload = { ...others, documents };
+    // payer type, policy number, admission type, room and the AI patient name are not part of the claim API yet
+    const payload = { ...omitUiOnly(others), documents };
 
     setLoading(true);
     if (value) {
