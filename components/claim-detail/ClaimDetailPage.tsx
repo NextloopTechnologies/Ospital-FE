@@ -1,17 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/Tabs";
 import ClaimHeaderCard from "./ClaimHeaderCard";
 import ClaimInfoCard from "./ClaimInfoCard";
 import ClaimStatusCard from "./ClaimStatusCard";
 import ClaimDocumentsCard from "./ClaimDocumentsCard";
+import ClaimHistoryTab from "./ClaimHistoryTab";
 import { useClaimDetail } from "./useClaimDetail";
 import type { ClaimDetailService } from "@/services/claimDetail";
 import type { ClaimDetail } from "@/types/claimDetail";
 
+export const HISTORY_TAB = 1;
 export const DOCUMENTS_TAB = 6;
 
 /** Tab labels with the counts that belong in them. */
@@ -45,6 +48,11 @@ export default function ClaimDetailPage({ claimId, service }: { claimId: string;
 
   return (
     <div className="mx-auto w-full max-w-[80rem] space-y-5 p-4 md:p-5">
+      <Link href="/claims" className="focus-ring inline-flex items-center gap-1 rounded text-xs font-bold text-primary outline-none hover:underline">
+        <ArrowLeft className="size-3.5" aria-hidden="true" />
+        Back to claims
+      </Link>
+
       {state === "loading" && !claim && <PageSkeleton />}
 
       {state === "error" && (
@@ -72,8 +80,9 @@ export default function ClaimDetailPage({ claimId, service }: { claimId: string;
                 <ClaimDocumentsCard documents={claim.documents} onSeeAll={() => setActiveTab(DOCUMENTS_TAB)} />
               </>
             )}
+            {activeTab === HISTORY_TAB && <ClaimHistoryTab claimId={claim.id} />}
             {activeTab === DOCUMENTS_TAB && <ClaimDocumentsCard documents={claim.documents} limit={Infinity} />}
-            {activeTab !== 0 && activeTab !== DOCUMENTS_TAB && (
+            {activeTab !== 0 && activeTab !== HISTORY_TAB && activeTab !== DOCUMENTS_TAB && (
               <p className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-card">
                 {claimTabLabels(claim)[activeTab]} is not available in this preview yet.
               </p>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ArrowUp, Mic, Paperclip, Send, Sparkles, X } from "lucide-react";
+import { Paperclip, Send, Sparkles, X } from "lucide-react";
+import { AttachIcon, MicIcon } from "./ComposerIcons";
 import { Button } from "@/components/ui/button";
 import { CHAT_LANGUAGES, type ChatLanguage } from "@/services/claimParser";
 import { DOCUMENT_FILE_ACCEPT } from "@/services/files";
@@ -222,7 +223,7 @@ export default function AiChatPanel({ chat, className }: { chat: Chat; className
             }}
           />
           <Button type="button" variant="outline" size="icon" className="shrink-0 rounded-full" aria-label="Attach a document" onClick={() => fileRef.current?.click()}>
-            <ArrowUp aria-hidden="true" />
+            <AttachIcon />
           </Button>
           <Button
             type="button"
@@ -233,7 +234,7 @@ export default function AiChatPanel({ chat, className }: { chat: Chat; className
             aria-pressed={speech.listening}
             onClick={toggleVoice}
           >
-            <Mic aria-hidden="true" />
+            <MicIcon active={speech.listening} />
           </Button>
           <Button type="submit" size="icon" className="shrink-0 rounded-full" aria-label="Send message" disabled={!canSend}>
             <Send aria-hidden="true" />

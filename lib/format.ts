@@ -27,6 +27,16 @@ export function formatDate(value: unknown): string {
   return `${String(date.getDate()).padStart(2, "0")} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+/** "24-Oct-2026 10:00 PM" (history timestamps), or "Not set". */
+export function formatHistoryTime(value: unknown): string {
+  const date = toDate(value);
+  if (!date) return NOT_SET;
+  const hours = date.getHours();
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+  const day = `${String(date.getDate()).padStart(2, "0")}-${MONTHS[date.getMonth()]}-${date.getFullYear()}`;
+  return `${day} ${String(hour12).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
+}
+
 /** "₹1,80,000" (Indian grouping), or "Not set". */
 export function formatINR(value: unknown): string {
   if (isMissing(value)) return NOT_SET;

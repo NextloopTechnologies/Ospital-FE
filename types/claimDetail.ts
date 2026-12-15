@@ -62,3 +62,4 @@ export type ClaimDetail = {
 };
 
 export type ClaimDetailUpdate = { status?: StatusType };
+
