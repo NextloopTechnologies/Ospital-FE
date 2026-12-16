@@ -49,6 +49,25 @@ export function formatINR(value: unknown): string {
   return `${amount < 0 ? "-" : ""}₹${grouped}${fraction === "00" ? "" : `.${fraction}`}`;
 }
 
+/** "04 Dec 2026, 10:15" (24-hour time), or "Not set". */
+export function formatReceived(value: unknown): string {
+  const date = toDate(value);
+  if (!date) return NOT_SET;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${formatDate(value)}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Minutes as "1 h 50 min", "45 min" or "2 h"; "Not set" when missing. */
+export function formatDuration(minutes: unknown): string {
+  if (isMissing(minutes)) return NOT_SET;
+  const total = Math.round(Number(minutes));
+  if (!Number.isFinite(total) || total < 0) return NOT_SET;
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
 export type TimeLeft = {
   /** "24 min left", "2 h 5 min left", "3 days left" or "Time limit passed" */
   text: string;

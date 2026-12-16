@@ -46,7 +46,7 @@ export function buildDemoClaim(id: string, now: Date = new Date()): ClaimDetail 
       next: { text: "Reply to the query.", auto: true },
       autoSteps: [{ stage: "DISCHARGE", text: "At discharge the approval request is prepared and the three-hour clock starts." }],
     },
-    queryCount: 1,
+    queryCount: 2, // open queries; see mocks/claimQuery.ts
     documents: MOCK_DOCUMENTS.map((d) => ({ ...d })),
   };
 }

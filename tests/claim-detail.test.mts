@@ -265,7 +265,7 @@ describe("tabs and page", () => {
     assert.deepEqual(claimTabLabels(demo()), [
       "Details",
       "Comments and history",
-      "Query (1)",
+      "Query (2)",
       "Enhancement",
       "Discharge",
       "Settlement",
