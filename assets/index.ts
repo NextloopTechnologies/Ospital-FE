@@ -42,3 +42,5 @@ export { default as trailLoading } from "./loader/trail-loading.gif";
 export { default as userRound } from "./userRound.png";
 export { default as editIcon } from "./edit_icon.png";
 export { default as doctorBriefcase } from "./doctor-briefcase.png";
+export { default as micIcon } from "./mic.png";
+export { default as uploadFileIcon } from "./upload file.png";

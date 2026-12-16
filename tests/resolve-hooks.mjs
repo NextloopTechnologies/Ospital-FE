@@ -4,7 +4,7 @@
 // - image imports become placeholder objects; "../dir" resolves to "../dir/index.ts"
 // - project .ts/.mts/.tsx files are compiled with the TypeScript compiler (automatic JSX runtime), so components
 //   can be rendered in tests and enums work without Node's transform flag
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -12,12 +12,13 @@ const root = new URL("../", import.meta.url);
 const ts = createRequire(import.meta.url)("typescript");
 
 export async function resolve(specifier, context, nextResolve) {
-  if (specifier === "next/server") return nextResolve("next/server.js", context);
+  if (specifier === "next/server" || specifier === "next/link") return nextResolve(`${specifier}.js`, context);
 
   if (specifier.startsWith("@/")) {
     const base = fileURLToPath(new URL(specifier.slice(2), root));
     for (const candidate of [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, `${base}/index.ts`]) {
-      if (existsSync(candidate) && !candidate.endsWith("/")) {
+      // a directory such as "@/assets" is skipped here; its "/index.ts" candidate is the file to load
+      if (existsSync(candidate) && statSync(candidate).isFile()) {
         try {
           return nextResolve(pathToFileURL(candidate).href, context);
         } catch {
