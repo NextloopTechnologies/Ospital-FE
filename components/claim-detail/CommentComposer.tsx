@@ -8,31 +8,74 @@ import { AttachIcon, MicIcon } from "@/components/claim-chat/ComposerIcons";
 import { useSpeechRecognition } from "@/components/claim-chat/useSpeechRecognition";
 import { FileChip } from "./ClaimFeedItems";
 import { COMMENT_FILE_ACCEPT, canSendComment, checkCommentFiles, commentKeyAction } from "@/lib/commentAttachments";
+import { filesAfterSend, getCommentDraft, saveCommentDraft, textAfterSend } from "@/lib/commentDraft";
 import type { NewComment } from "@/types/claimFeed";
 
 export const COMMENT_PLACEHOLDER = "Add a comment for the hospital or the claims team...";
 const MAX_TEXTAREA_PX = 136;
 
 type Props = {
+  /** the claim the comment belongs to; its unsent text and files are kept while the user is on another tab */
+  claimId: string;
   sending: boolean;
-  /** Saves the comment; resolves true when saved. The box is cleared only then. */
+  /** Saves the comment; resolves true when saved. What was sent leaves the box only then. */
   onSend: (comment: NewComment) => Promise<boolean>;
 };
 
-export default function CommentComposer({ sending, onSend }: Props) {
-  const [text, setText] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
+/** Longest wait for the last spoken words before a comment is sent anyway. */
+const VOICE_FINISH_TIMEOUT_MS = 2000;
+
+/** True when Enter should send: with a keyboard. On a touch screen Enter adds a line (the Send button sends). */
+function useEnterSends(): boolean {
+  const [enterSends, setEnterSends] = useState(true); // the same on the server and the first client render
+  useEffect(() => {
+    const query = window.matchMedia("(pointer: coarse)");
+    const update = () => setEnterSends(!query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return enterSends;
+}
+
+export default function CommentComposer({ claimId, sending, onSend }: Props) {
+  const [text, setText] = useState(() => getCommentDraft(claimId).text);
+  const [files, setFiles] = useState<File[]>(() => getCommentDraft(claimId).files);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
   const [sendFailed, setSendFailed] = useState(false);
+  const [finishingVoice, setFinishingVoice] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const enterSends = useEnterSends();
   /** the text that was in the box when recording started; what is heard is added after it */
   const spokenBase = useRef("");
+  /** set when the user types while recording: words heard after that are dropped so they cannot overwrite the typing */
+  const ignoreSpeech = useRef(false);
+  /** set when Send was pressed while recording: the comment goes out once the last words have been added */
+  const sendAfterVoice = useRef(false);
+  const voiceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // the latest values, for code that runs after an await or from an effect
+  const textRef = useRef(text);
+  textRef.current = text;
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  const sendingRef = useRef(sending);
+  sendingRef.current = sending;
 
   const speech = useSpeechRecognition({
     lang: "en-IN",
-    onTranscript: (transcript) => setText(spokenBase.current ? `${spokenBase.current} ${transcript}` : transcript),
+    onTranscript: (transcript) => {
+      if (ignoreSpeech.current) return;
+      setText(spokenBase.current ? `${spokenBase.current} ${transcript}` : transcript);
+    },
   });
+
+  // keep the draft, so it is still here after a visit to another tab
+  useEffect(() => saveCommentDraft(claimId, { text, files }), [claimId, text, files]);
+  useEffect(() => () => {
+    if (voiceTimer.current) clearTimeout(voiceTimer.current);
+  }, []);
 
   // grow with the text, up to a limit, then scroll
   useEffect(() => {
@@ -42,33 +85,69 @@ export default function CommentComposer({ sending, onSend }: Props) {
     el.style.height = `${Math.min(el.scrollHeight, MAX_TEXTAREA_PX)}px`;
   }, [text]);
 
-  const canSend = canSendComment({ text, fileCount: files.length, sending });
+  const canSend = canSendComment({ text, fileCount: files.length, sending: sending || finishingVoice });
 
-  const submit = async () => {
-    if (!canSend) return;
-    if (speech.listening) speech.stop(); // never send while the microphone is still adding words
+  /** Sends what is in the box now. Only what was sent leaves the box, so text typed while sending is kept. */
+  const doSend = async () => {
+    const sentText = textRef.current;
+    const sentFiles = filesRef.current;
+    if (!canSendComment({ text: sentText, fileCount: sentFiles.length, sending: sendingRef.current })) return;
     setSendFailed(false);
-    const saved = await onSend({ message: text.trim(), attachments: files });
+    const saved = await onSend({ message: sentText.trim(), attachments: sentFiles });
     if (saved) {
-      setText("");
-      setFiles([]);
+      const remainingText = textAfterSend(textRef.current, sentText);
+      const remainingFiles = filesAfterSend(filesRef.current, sentFiles);
+      setText(remainingText);
+      setFiles(remainingFiles);
       setFileErrors([]);
+      saveCommentDraft(claimId, { text: remainingText, files: remainingFiles }); // also right when the box is on another tab
     } else {
       setSendFailed(true); // text and files stay in the box so the user can try again
     }
   };
+  const doSendRef = useRef(doSend);
+  doSendRef.current = doSend;
+
+  const submit = () => {
+    if (speech.listening) {
+      // the last spoken words are still being turned into text: stop, wait for them, then send
+      sendAfterVoice.current = true;
+      setFinishingVoice(true);
+      speech.stop();
+      voiceTimer.current = setTimeout(() => finishVoiceSend(), VOICE_FINISH_TIMEOUT_MS);
+      return;
+    }
+    void doSend();
+  };
+
+  const finishVoiceSend = () => {
+    if (!sendAfterVoice.current) return;
+    sendAfterVoice.current = false;
+    if (voiceTimer.current) clearTimeout(voiceTimer.current);
+    setFinishingVoice(false);
+    void doSendRef.current();
+  };
+
+  // recording has ended, so every word is in the box
+  useEffect(() => {
+    if (!speech.listening) finishVoiceSend();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speech.listening]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    const action = commentKeyAction({ key: event.key, shiftKey: event.shiftKey, isComposing: event.nativeEvent.isComposing });
+    const action = commentKeyAction({ key: event.key, shiftKey: event.shiftKey, isComposing: event.nativeEvent.isComposing, enterSends });
     if (action === "send") {
       event.preventDefault();
-      void submit();
+      submit();
     } // "newline": the textarea adds the line itself
   };
 
   const onTextChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
-    // typing while recording would be overwritten by the next words heard, so recording ends
-    if (speech.listening) speech.stop();
+    if (speech.listening) {
+      // typing ends the recording, and words still on their way are dropped, so they cannot overwrite what was typed
+      ignoreSpeech.current = true;
+      speech.stop();
+    }
     setText(event.target.value);
   };
 
@@ -84,12 +163,13 @@ export default function CommentComposer({ sending, onSend }: Props) {
   const toggleVoice = () => {
     if (speech.listening) return speech.stop();
     spokenBase.current = text.trim();
+    ignoreSpeech.current = false;
     speech.start();
   };
 
   const onFormSubmit = (event: FormEvent) => {
     event.preventDefault();
-    void submit();
+    if (canSend) submit();
   };
 
   return (
@@ -156,6 +236,7 @@ export default function CommentComposer({ sending, onSend }: Props) {
           onChange={onTextChange}
           onKeyDown={onKeyDown}
           placeholder={COMMENT_PLACEHOLDER}
+          enterKeyHint={enterSends ? "send" : "enter"}
           className="focus-ring max-h-[8.5rem] min-h-10 min-w-0 flex-1 resize-none rounded-2xl border bg-background px-4 py-2 text-sm outline-none placeholder:text-muted-foreground"
         />
 
@@ -171,7 +252,7 @@ export default function CommentComposer({ sending, onSend }: Props) {
           <MicIcon active={speech.listening} />
         </Button>
 
-        <Button type="submit" size="icon" className="shrink-0 rounded-full" aria-label="Send comment" loading={sending} disabled={!canSend}>
+        <Button type="submit" size="icon" className="shrink-0 rounded-full" aria-label="Send comment" loading={sending || finishingVoice} disabled={!canSend}>
           <Send aria-hidden="true" />
         </Button>
       </div>

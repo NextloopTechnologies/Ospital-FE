@@ -54,8 +54,13 @@ export function checkCommentFiles(chosen: File[], current: File[] = []): FileChe
 export const canSendComment = (o: { text: string; fileCount: number; sending: boolean; disabled?: boolean }) =>
   !o.sending && !o.disabled && (o.text.trim() !== "" || o.fileCount > 0);
 
-/** What a key press in the comment box does: Enter sends, Shift+Enter adds a line, Enter inside an IME composition is left alone. */
-export function commentKeyAction(event: { key: string; shiftKey: boolean; isComposing?: boolean }): "send" | "newline" | "none" {
+/**
+ * What a key press in the comment box does. With a keyboard, Enter sends and Shift+Enter adds a line. On a touch screen
+ * (`enterSends: false`) Enter always adds a line and the Send button sends, since there is no Shift key to hand.
+ * Enter inside an IME composition is left alone.
+ */
+export function commentKeyAction(event: { key: string; shiftKey: boolean; isComposing?: boolean; enterSends?: boolean }): "send" | "newline" | "none" {
   if (event.key !== "Enter" || event.isComposing) return "none";
+  if (event.enterSends === false) return "newline";
   return event.shiftKey ? "newline" : "send";
 }

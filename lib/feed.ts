@@ -40,8 +40,9 @@ const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /**
- * Items in order with a date and time separator at the start of each group. A group changes when the day changes or
- * when more than an hour has passed since the previous item. The first item has no separator above it.
+ * Items in order with a date and time separator at the start of each group. The first item starts a group, so the
+ * first day always shows its date (also when the whole claim happened in one day). After that, a group changes when
+ * the day changes or when more than an hour has passed since the previous item.
  */
 export function buildFeedRows(items: FeedItem[]): FeedRow[] {
   const rows: FeedRow[] = [];
@@ -49,7 +50,7 @@ export function buildFeedRows(items: FeedItem[]): FeedRow[] {
   for (const item of items) {
     const at = new Date(item.createdAt);
     const valid = !Number.isNaN(at.getTime());
-    if (previous && valid && (!sameDay(previous, at) || at.getTime() - previous.getTime() > GROUP_GAP_MS)) {
+    if (valid && (!previous || !sameDay(previous, at) || at.getTime() - previous.getTime() > GROUP_GAP_MS)) {
       const [date, ...time] = formatHistoryTime(item.createdAt).split(" ");
       rows.push({ kind: "separator", key: `sep-${item.id}`, date, time: time.join(" ") });
     }

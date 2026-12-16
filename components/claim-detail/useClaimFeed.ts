@@ -27,6 +27,8 @@ export function useClaimFeed(claimId: string, service: ClaimFeedService = claimF
   itemsRef.current = items;
   const cursorRef = useRef<string | null>(null);
   cursorRef.current = cursor;
+  /** id of the newest item the server has given us (never the user's own just-sent comment) */
+  const lastServerId = useRef<string | null>(null);
   const seq = useRef(0);
   const mark = (kind: FeedChange["kind"]) => setChange({ kind, seq: ++seq.current });
 
@@ -43,6 +45,7 @@ export function useClaimFeed(claimId: string, service: ClaimFeedService = claimF
       .getLatest(claimId, { signal: controller.signal, limit: FEED_PAGE_SIZE })
       .then((page) => {
         setItems(sortFeed(page.items));
+        lastServerId.current = page.items.at(-1)?.id ?? null; // the server's newest item, for refresh()
         setCursor(page.nextCursor);
         mark("initial");
         setStatus("ready");
@@ -81,29 +84,43 @@ export function useClaimFeed(claimId: string, service: ClaimFeedService = claimF
   }, [claimId, service]);
 
   // ── new items from other people, without a page refresh ──
+  const refreshController = useRef<AbortController | null>(null);
+
+  /**
+   * Asks for everything newer than the last item the SERVER has given us. It is not the last item on screen: that may
+   * be the user's own comment, and a comment someone else wrote just before it would then never be asked for.
+   * Items already shown are skipped, so a comment seen twice appears once.
+   */
+  const refresh = useCallback(async () => {
+    const controller = refreshController.current;
+    try {
+      const fresh = await service.getNewer(claimId, lastServerId.current, { signal: controller?.signal });
+      if (controller?.signal.aborted) return;
+      if (fresh.length > 0) lastServerId.current = fresh.at(-1)!.id;
+      const known = new Set(itemsRef.current.map((item) => item.id));
+      const added = fresh.filter((item) => !known.has(item.id));
+      if (added.length > 0) {
+        setItems((current) => mergeFeed(current, added));
+        mark("live");
+      }
+    } catch {
+      // a failed refresh is not shown; the next one tries again
+    }
+  }, [claimId, service]);
+
   useEffect(() => {
     if (status !== "ready") return;
     const controller = new AbortController();
-    const timer = setInterval(async () => {
+    refreshController.current = controller;
+    const timer = setInterval(() => {
       if (sendingRef.current || olderRef.current) return;
-      const last = itemsRef.current.at(-1)?.id ?? null;
-      try {
-        const fresh = await service.getNewer(claimId, last, { signal: controller.signal });
-        const known = new Set(itemsRef.current.map((item) => item.id));
-        const added = fresh.filter((item) => !known.has(item.id));
-        if (added.length > 0) {
-          setItems((current) => mergeFeed(current, added));
-          mark("live");
-        }
-      } catch {
-        // a failed refresh is not shown; the next one tries again
-      }
+      void refresh();
     }, FEED_POLL_MS);
     return () => {
       clearInterval(timer);
       controller.abort();
     };
-  }, [claimId, service, status]);
+  }, [status, refresh]);
 
   // ── add a comment ──
   /** Saves the comment. Returns true when it was saved (the caller then clears its box); false keeps everything for a retry. */
@@ -116,6 +133,8 @@ export function useClaimFeed(claimId: string, service: ClaimFeedService = claimF
         const saved = await service.addComment(claimId, comment);
         setItems((current) => mergeFeed(current, [saved]));
         mark("own");
+        // someone may have written just before this comment: ask for it now, not at the next 30 s refresh
+        void refresh();
         return true;
       } catch {
         return false;
@@ -124,7 +143,7 @@ export function useClaimFeed(claimId: string, service: ClaimFeedService = claimF
         setSending(false);
       }
     },
-    [claimId, service],
+    [claimId, service, refresh],
   );
 
   return { items, status, olderStatus, hasMore: cursor !== null, change, sending, reload, loadOlder, send };

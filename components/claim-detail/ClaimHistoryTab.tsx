@@ -143,7 +143,7 @@ export default function ClaimHistoryTab({ claimId, service }: { claimId: string;
         </Button>
       )}
 
-      <CommentComposer sending={feed.sending} onSend={feed.send} />
+      <CommentComposer claimId={claimId} sending={feed.sending} onSend={feed.send} />
 
       <ImagePreview open={!!preview} onClose={() => setPreview(null)} file={preview?.url} documentName={preview?.name} />
     </section>

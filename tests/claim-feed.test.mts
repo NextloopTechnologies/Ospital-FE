@@ -18,6 +18,8 @@ import {
   sortFeed,
 } from "@/lib/feed";
 import { canSendComment, checkCommentFiles, commentKeyAction, fileKind } from "@/lib/commentAttachments";
+import { filesAfterSend, getCommentDraft, saveCommentDraft, textAfterSend } from "@/lib/commentDraft";
+import { pushMockFeedItem } from "@/services/claimFeed.mock";
 import { fileOpenMode } from "@/lib/filePreview";
 import { buildDemoFeed } from "@/mocks/claimFeed";
 import { claimFeedService } from "@/services/claimFeed";
@@ -78,21 +80,36 @@ describe("order and merging", () => {
 });
 
 describe("date and time separators", () => {
-  it("adds one when the day changes and none before the first item", () => {
+  it("starts with the date of the first item, and adds one when the day changes", () => {
     const rows = buildFeedRows([comment("1", "2026-10-24T22:00:00"), comment("2", "2026-10-25T09:00:00")]);
-    assert.deepEqual(rows.map((r) => r.kind), ["item", "separator", "item"]);
-    const sep = rows[1];
-    assert.ok(sep.kind === "separator");
-    assert.equal(sep.date, "25-Oct-2026");
-    assert.equal(sep.time, "09:00 AM");
+    assert.deepEqual(rows.map((r) => r.kind), ["separator", "item", "separator", "item"]);
+    const first = rows[0];
+    assert.ok(first.kind === "separator");
+    assert.equal(first.date, "24-Oct-2026");
+    assert.equal(first.time, "10:00 PM");
+    const second = rows[2];
+    assert.ok(second.kind === "separator");
+    assert.equal(second.date, "25-Oct-2026");
+    assert.equal(second.time, "09:00 AM");
+  });
+  it("shows the date for a claim handled in a single day", () => {
+    const rows = buildFeedRows([comment("1", "2026-10-24T09:00:00"), history("2", "2026-10-24T09:20:00")]);
+    assert.deepEqual(rows.map((r) => r.kind), ["separator", "item", "item"]);
   });
   it("adds one after a gap of more than an hour on the same day", () => {
     const rows = buildFeedRows([comment("1", "2026-10-24T09:00:00"), comment("2", "2026-10-24T10:30:00")]);
-    assert.deepEqual(rows.map((r) => r.kind), ["item", "separator", "item"]);
+    assert.deepEqual(rows.map((r) => r.kind), ["separator", "item", "separator", "item"]);
   });
   it("does not repeat a separator for items close together", () => {
     const rows = buildFeedRows([comment("1", "2026-10-24T09:00:00"), history("2", "2026-10-24T09:20:00"), comment("3", "2026-10-24T09:50:00")]);
-    assert.equal(rows.filter((r) => r.kind === "separator").length, 0);
+    assert.equal(rows.filter((r) => r.kind === "separator").length, 1);
+  });
+  it("adds no separator for an item whose time cannot be read", () => {
+    assert.deepEqual(buildFeedRows([comment("1", "bad")]).map((r) => r.kind), ["item"]);
+  });
+  it("shows a history line's own time", () => {
+    const out = render(h(HistoryBar, { item: history("1", "2026-10-24T22:30:00") }));
+    assert.match(out, /<time dateTime="2026-10-24T22:30:00" class="text-muted-foreground"> · 10:30 PM<\/time>/);
   });
   it("gives the demo feed several separators across days", () => {
     const rows = buildFeedRows(sortFeed(buildDemoFeed()));
@@ -258,6 +275,25 @@ describe("mock feed service", () => {
     controller.abort();
     await assert.rejects(pending, { name: "AbortError" });
   });
+  it("still finds a comment written just before the user's own, which is the last item on screen", async () => {
+    const page = await claimFeedService.getLatest("race-1");
+    const lastFromServer = page.items.at(-1)?.id as string;
+    // someone else comments, then the user sends: the server order is theirs, then the user's
+    pushMockFeedItem("race-1", comment("theirs", "2026-11-03T10:00:00"));
+    const own = await claimFeedService.addComment("race-1", { message: "mine", attachments: [] });
+    // asking after the last item the server GAVE (not the user's own) returns both
+    const fresh = await claimFeedService.getNewer("race-1", lastFromServer);
+    assert.deepEqual(fresh.map((i) => i.id), ["theirs", own.id]);
+    // asking after the last item ON SCREEN (the own comment) is what used to lose it
+    assert.deepEqual(await claimFeedService.getNewer("race-1", own.id), []);
+  });
+  it("asks for new items after the server's last item, not the last one on screen, and right after sending (source)", () => {
+    const src = read("components/claim-detail/useClaimFeed.ts");
+    assert.match(src, /service\.getNewer\(claimId, lastServerId\.current/);
+    assert.doesNotMatch(src, /itemsRef\.current\.at\(-1\)/);
+    assert.match(src, /lastServerId\.current = page\.items\.at\(-1\)\?\.id \?\? null/);
+    assert.match(src, /mark\("own"\);[^}]*void refresh\(\);/s);
+  });
   it("gives new items from other people when refreshed, only once", async () => {
     const page = await claimFeedService.getLatest("scenario-live-1");
     const last = page.items.at(-1)?.id as string;
@@ -300,9 +336,64 @@ describe("comment box", () => {
   });
   it("clears the box only after a successful send and keeps everything after a failure (source)", () => {
     const src = read("components/claim-detail/CommentComposer.tsx");
-    assert.match(src, /if \(saved\) \{\s+setText\(""\);\s+setFiles\(\[\]\);/);
+    assert.match(src, /if \(saved\) \{\s+const remainingText = textAfterSend\(textRef\.current, sentText\);/);
     assert.match(src, /setSendFailed\(true\); \/\/ text and files stay/);
     assert.match(src, /preventDefault/);
+  });
+  it("lets Enter add a line on a touch screen, where the Send button sends", () => {
+    assert.equal(commentKeyAction({ key: "Enter", shiftKey: false, enterSends: false }), "newline");
+    assert.equal(commentKeyAction({ key: "Enter", shiftKey: false, enterSends: true }), "send");
+    assert.equal(commentKeyAction({ key: "Enter", shiftKey: true, enterSends: true }), "newline");
+    const src = read("components/claim-detail/CommentComposer.tsx");
+    assert.match(src, /matchMedia\("\(pointer: coarse\)"\)/);
+    assert.match(src, /enterKeyHint=\{enterSends \? "send" : "enter"\}/);
+  });
+  it("starts with Enter sending, so the server and the first client render match", () => {
+    assert.match(render(h(CommentComposer, { claimId: "ssr-1", sending: false, onSend: async () => true })), /enterKeyHint="send"/);
+  });
+});
+
+describe("an unsent comment is not lost", () => {
+  it("keeps the text and files of a claim after the box is removed, and restores them", () => {
+    const f = file("a.pdf");
+    saveCommentDraft("draft-1", { text: "half written", files: [f] });
+    const restored = getCommentDraft("draft-1");
+    assert.equal(restored.text, "half written");
+    assert.deepEqual(restored.files, [f]);
+    assert.deepEqual(getCommentDraft("draft-2"), { text: "", files: [] }); // another claim has its own
+  });
+  it("forgets an empty draft", () => {
+    saveCommentDraft("draft-3", { text: "x", files: [] });
+    saveCommentDraft("draft-3", { text: "", files: [] });
+    assert.deepEqual(getCommentDraft("draft-3"), { text: "", files: [] });
+  });
+  it("shows a saved draft when the box comes back", () => {
+    saveCommentDraft("draft-4", { text: "Please check the blood report", files: [file("scan.png")] });
+    const out = render(h(CommentComposer, { claimId: "draft-4", sending: false, onSend: async () => true }));
+    assert.match(out, /Please check the blood report<\/textarea>/);
+    assert.match(out, /scan\.png/);
+    assert.doesNotMatch(out, /<button[^>]*disabled=""[^>]*aria-label="Send comment"/); // it can be sent
+    saveCommentDraft("draft-4", { text: "", files: [] });
+  });
+  it("saves the draft on every change (source)", () => {
+    assert.match(read("components/claim-detail/CommentComposer.tsx"), /useEffect\(\(\) => saveCommentDraft\(claimId, \{ text, files \}\), \[claimId, text, files\]\)/);
+  });
+  it("removes only what was sent, so text typed while sending stays", () => {
+    assert.equal(textAfterSend("hello", "hello"), "");
+    assert.equal(textAfterSend("hello and one more thing", "hello"), "and one more thing");
+    assert.equal(textAfterSend("something else", "hello"), "something else");
+    assert.equal(textAfterSend("", "hello"), "");
+    assert.equal(textAfterSend("typed", ""), "typed");
+  });
+  it("removes only the files that were sent", () => {
+    const [a, b, c] = [file("a.pdf"), file("b.pdf"), file("c.pdf")];
+    assert.deepEqual(filesAfterSend([a, b, c], [a, b]), [c]);
+    assert.deepEqual(filesAfterSend([a], [a]), []);
+  });
+  it("uses the latest text after the send finishes (source)", () => {
+    const src = read("components/claim-detail/CommentComposer.tsx");
+    assert.match(src, /const remainingFiles = filesAfterSend\(filesRef\.current, sentFiles\)/);
+    assert.match(src, /saveCommentDraft\(claimId, \{ text: remainingText, files: remainingFiles \}\)/);
   });
 });
 
@@ -340,8 +431,20 @@ describe("voice input", () => {
   });
   it("puts what is heard in the box for editing and never sends by itself (source)", () => {
     const src = read("components/claim-detail/CommentComposer.tsx");
-    assert.match(src, /onTranscript: \(transcript\) => setText\(/);
-    assert.doesNotMatch(src.split("onTranscript")[1].split("\n")[0], /submit|onSend/);
+    assert.match(src, /onTranscript: \(transcript\) => \{\s+if \(ignoreSpeech\.current\) return;\s+setText\(/);
+    assert.doesNotMatch(src.split("onTranscript")[1].split("setText")[0], /submit|onSend|doSend/);
+  });
+  it("drops words that arrive after the user typed, so typing is not overwritten (source)", () => {
+    const src = read("components/claim-detail/CommentComposer.tsx");
+    assert.match(src, /if \(speech\.listening\) \{[^}]*ignoreSpeech\.current = true;\s+speech\.stop\(\);\s+\}\s+setText\(event\.target\.value\)/s);
+    assert.match(src, /ignoreSpeech\.current = false;\s+speech\.start\(\)/); // a new recording listens again
+  });
+  it("waits for the last spoken words before sending while recording (source)", () => {
+    const src = read("components/claim-detail/CommentComposer.tsx");
+    assert.match(src, /if \(speech\.listening\) \{[^}]*sendAfterVoice\.current = true;[^}]*speech\.stop\(\);[^}]*return;\s+\}\s+void doSend\(\)/s);
+    assert.match(src, /useEffect\(\(\) => \{\s+if \(!speech\.listening\) finishVoiceSend\(\)/);
+    assert.match(src, /VOICE_FINISH_TIMEOUT_MS = 2000/); // never waits for ever
+    assert.match(src, /const sentText = textRef\.current/); // the text is read when it is sent, after the words arrived
   });
   it("reuses the AI Chat speech hook, which releases the microphone when the tab closes", () => {
     assert.match(read("components/claim-detail/CommentComposer.tsx"), /from "@\/components\/claim-chat\/useSpeechRecognition"/);

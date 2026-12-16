@@ -8,12 +8,20 @@ import type { CommentFeedItem, FeedAttachment, HistoryFeedItem } from "@/types/c
 
 /** Read-only system line: "Who · What happened · Channel". */
 export function HistoryBar({ item }: { item: HistoryFeedItem }) {
+  const time = formatFeedTime(item.createdAt);
   return (
     <p className="w-full break-words rounded-md bg-neutral-bg px-3 py-2 text-center text-xs text-foreground sm:text-sm">
       <strong className="font-semibold">{item.sender.name}</strong>
       {" · "}
       {item.eventDescription}
       {item.channel ? ` · ${item.channel}` : ""}
+      {/* the line's own time, so it is clear when it happened even inside a long group */}
+      {time && (
+        <time dateTime={item.createdAt} className="text-muted-foreground">
+          {" · "}
+          {time}
+        </time>
+      )}
     </p>
   );
 }
