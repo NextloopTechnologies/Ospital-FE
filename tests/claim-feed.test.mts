@@ -18,7 +18,15 @@ import {
   sortFeed,
 } from "@/lib/feed";
 import { canSendComment, checkCommentFiles, commentKeyAction, fileKind } from "@/lib/commentAttachments";
-import { filesAfterSend, getCommentDraft, saveCommentDraft, textAfterSend } from "@/lib/commentDraft";
+import {
+  clearAllCommentDrafts,
+  getCommentDraft,
+  restoreCommentAfterFailedSend,
+  saveCommentDraft,
+  subscribeCommentDraft,
+  takeCommentForSend,
+} from "@/lib/commentDraft";
+import { logout } from "@/services/auth";
 import { pushMockFeedItem } from "@/services/claimFeed.mock";
 import { fileOpenMode } from "@/lib/filePreview";
 import { buildDemoFeed } from "@/mocks/claimFeed";
@@ -336,8 +344,7 @@ describe("comment box", () => {
   });
   it("clears the box only after a successful send and keeps everything after a failure (source)", () => {
     const src = read("components/claim-detail/CommentComposer.tsx");
-    assert.match(src, /if \(saved\) \{\s+const remainingText = textAfterSend\(textRef\.current, sentText\);/);
-    assert.match(src, /setSendFailed\(true\); \/\/ text and files stay/);
+    assert.match(src, /restoreCommentAfterFailedSend\(claimId, sent\);[^}]*setSendFailed\(true\)/s);
     assert.match(src, /preventDefault/);
   });
   it("lets Enter add a line on a touch screen, where the Send button sends", () => {
@@ -378,22 +385,92 @@ describe("an unsent comment is not lost", () => {
   it("saves the draft on every change (source)", () => {
     assert.match(read("components/claim-detail/CommentComposer.tsx"), /useEffect\(\(\) => saveCommentDraft\(claimId, \{ text, files \}\), \[claimId, text, files\]\)/);
   });
-  it("removes only what was sent, so text typed while sending stays", () => {
-    assert.equal(textAfterSend("hello", "hello"), "");
-    assert.equal(textAfterSend("hello and one more thing", "hello"), "and one more thing");
-    assert.equal(textAfterSend("something else", "hello"), "something else");
-    assert.equal(textAfterSend("", "hello"), "");
-    assert.equal(textAfterSend("typed", ""), "typed");
+  it("saves the draft on every change (source)", () => {
+    assert.match(read("components/claim-detail/CommentComposer.tsx"), /useEffect\(\(\) => saveCommentDraft\(claimId, \{ text, files \}\), \[claimId, text, files\]\)/);
   });
-  it("removes only the files that were sent", () => {
-    const [a, b, c] = [file("a.pdf"), file("b.pdf"), file("c.pdf")];
-    assert.deepEqual(filesAfterSend([a, b, c], [a, b]), [c]);
-    assert.deepEqual(filesAfterSend([a], [a]), []);
+});
+
+describe("sending a comment never cuts, repeats or loses text", () => {
+  it("takes the comment out of the draft when Send is pressed, so a box opened during the send is empty", () => {
+    const f = file("a.pdf");
+    saveCommentDraft("send-1", { text: "ok", files: [f] });
+    const sent = takeCommentForSend("send-1", { text: "ok", files: [f] });
+    assert.deepEqual(sent, { text: "ok", files: [f] });
+    // the user switches tabs and comes straight back while the comment is being sent
+    assert.deepEqual(getCommentDraft("send-1"), { text: "", files: [] });
   });
-  it("uses the latest text after the send finishes (source)", () => {
+  it("lets the user write the next comment during the send, and leaves it untouched when the send works", () => {
+    takeCommentForSend("send-2", { text: "ok", files: [] });
+    saveCommentDraft("send-2", { text: "okay, sending…", files: [] }); // rewritten while sending: "ok" is a prefix of it
+    // a successful send does nothing more to the draft: the first letters are not cut
+    assert.equal(getCommentDraft("send-2").text, "okay, sending…");
+  });
+  it("puts the comment back in front of newer text when the send fails", () => {
+    const [a, b] = [file("a.pdf"), file("b.pdf")];
+    const sent = takeCommentForSend("send-3", { text: "first", files: [a] });
+    saveCommentDraft("send-3", { text: "second", files: [b] });
+    restoreCommentAfterFailedSend("send-3", sent);
+    assert.deepEqual(getCommentDraft("send-3"), { text: "first\nsecond", files: [a, b] });
+  });
+  it("restores a failed comment into an empty box exactly as it was", () => {
+    const sent = takeCommentForSend("send-4", { text: "only this", files: [] });
+    restoreCommentAfterFailedSend("send-4", sent);
+    assert.deepEqual(getCommentDraft("send-4"), { text: "only this", files: [] });
+  });
+  it("tells a box that is showing when a send starts or fails", () => {
+    const seen: string[] = [];
+    const stop = subscribeCommentDraft("send-5", (draft) => seen.push(draft.text));
+    const sent = takeCommentForSend("send-5", { text: "hello", files: [] });
+    restoreCommentAfterFailedSend("send-5", sent);
+    stop();
+    takeCommentForSend("send-5", { text: "later", files: [] }); // nobody listens any more
+    assert.deepEqual(seen, ["", "hello"]);
+  });
+  it("sends from the text on screen and puts it back on failure (source)", () => {
     const src = read("components/claim-detail/CommentComposer.tsx");
-    assert.match(src, /const remainingFiles = filesAfterSend\(filesRef\.current, sentFiles\)/);
-    assert.match(src, /saveCommentDraft\(claimId, \{ text: remainingText, files: remainingFiles \}\)/);
+    assert.match(src, /const sent = takeCommentForSend\(claimId, current\);/);
+    assert.match(src, /onSend\(\{ message: sent\.text\.trim\(\), attachments: sent\.files \}\)/);
+    assert.match(src, /if \(!saved\) \{\s+restoreCommentAfterFailedSend\(claimId, sent\);/);
+    assert.doesNotMatch(src, /textAfterSend|filesAfterSend|startsWith/); // no guessing which part of the text was sent
+  });
+  it("shows what changed from outside while the box is on the page (source)", () => {
+    const src = read("components/claim-detail/CommentComposer.tsx");
+    assert.match(src, /subscribeCommentDraft\(claimId, \(draft\) => \{\s+setText\(draft\.text\);\s+setFiles\(draft\.files\);/);
+  });
+});
+
+describe("voice and sending", () => {
+  it("does not let words from a recording refill the box after the comment was sent (source)", () => {
+    const src = read("components/claim-detail/CommentComposer.tsx");
+    assert.match(src, /const sent = takeCommentForSend\(claimId, current\);\s+\/\/[^\n]*\n\s+ignoreSpeech\.current = true;/);
+    assert.match(src, /ignoreSpeech\.current = false;\s+speech\.start\(\)/); // a new recording starts from the empty box
+  });
+  it("waits a few seconds for the last words on a slow connection, and drops later words (source)", () => {
+    const src = read("components/claim-detail/CommentComposer.tsx");
+    assert.match(src, /VOICE_FINISH_TIMEOUT_MS = 6000/);
+    assert.match(src, /Words that arrive after that are dropped/);
+  });
+});
+
+describe("logout", () => {
+  it("clears every unsent comment, so the next person on the same PC cannot see it", () => {
+    saveCommentDraft("out-1", { text: "patient details", files: [file("scan.png")] });
+    saveCommentDraft("out-2", { text: "more", files: [] });
+    clearAllCommentDrafts();
+    assert.deepEqual(getCommentDraft("out-1"), { text: "", files: [] });
+    assert.deepEqual(getCommentDraft("out-2"), { text: "", files: [] });
+  });
+  it("empties a comment box that is still on the page", () => {
+    const seen: string[] = [];
+    const stop = subscribeCommentDraft("out-3", (draft) => seen.push(draft.text));
+    saveCommentDraft("out-3", { text: "secret", files: [] });
+    clearAllCommentDrafts();
+    stop();
+    assert.deepEqual(seen, [""]);
+  });
+  it("is done by logout(), which the shell and the 401 handler both call (source)", () => {
+    assert.match(read("services/auth.ts"), /export const logout = \(\) => \{[^}]*clearAllCommentDrafts\(\);/s);
+    assert.equal(typeof logout, "function");
   });
 });
 
@@ -443,8 +520,8 @@ describe("voice input", () => {
     const src = read("components/claim-detail/CommentComposer.tsx");
     assert.match(src, /if \(speech\.listening\) \{[^}]*sendAfterVoice\.current = true;[^}]*speech\.stop\(\);[^}]*return;\s+\}\s+void doSend\(\)/s);
     assert.match(src, /useEffect\(\(\) => \{\s+if \(!speech\.listening\) finishVoiceSend\(\)/);
-    assert.match(src, /VOICE_FINISH_TIMEOUT_MS = 2000/); // never waits for ever
-    assert.match(src, /const sentText = textRef\.current/); // the text is read when it is sent, after the words arrived
+    assert.match(src, /VOICE_FINISH_TIMEOUT_MS = 6000/); // never waits for ever
+    assert.match(src, /const current = \{ text: textRef\.current, files: filesRef\.current \}/); // read when it is sent, after the words arrived
   });
   it("reuses the AI Chat speech hook, which releases the microphone when the tab closes", () => {
     assert.match(read("components/claim-detail/CommentComposer.tsx"), /from "@\/components\/claim-chat\/useSpeechRecognition"/);

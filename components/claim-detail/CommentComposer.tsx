@@ -8,7 +8,7 @@ import { AttachIcon, MicIcon } from "@/components/claim-chat/ComposerIcons";
 import { useSpeechRecognition } from "@/components/claim-chat/useSpeechRecognition";
 import { FileChip } from "./ClaimFeedItems";
 import { COMMENT_FILE_ACCEPT, canSendComment, checkCommentFiles, commentKeyAction } from "@/lib/commentAttachments";
-import { filesAfterSend, getCommentDraft, saveCommentDraft, textAfterSend } from "@/lib/commentDraft";
+import { getCommentDraft, restoreCommentAfterFailedSend, saveCommentDraft, subscribeCommentDraft, takeCommentForSend } from "@/lib/commentDraft";
 import type { NewComment } from "@/types/claimFeed";
 
 export const COMMENT_PLACEHOLDER = "Add a comment for the hospital or the claims team...";
@@ -22,8 +22,11 @@ type Props = {
   onSend: (comment: NewComment) => Promise<boolean>;
 };
 
-/** Longest wait for the last spoken words before a comment is sent anyway. */
-const VOICE_FINISH_TIMEOUT_MS = 2000;
+/**
+ * Longest wait for the last spoken words before a comment is sent anyway (a slow connection can take a few seconds).
+ * Words that arrive after that are dropped, so they never refill the box.
+ */
+const VOICE_FINISH_TIMEOUT_MS = 6000;
 
 /** True when Enter should send: with a keyboard. On a touch screen Enter adds a line (the Send button sends). */
 function useEnterSends(): boolean {
@@ -73,6 +76,15 @@ export default function CommentComposer({ claimId, sending, onSend }: Props) {
 
   // keep the draft, so it is still here after a visit to another tab
   useEffect(() => saveCommentDraft(claimId, { text, files }), [claimId, text, files]);
+  // the draft was changed from outside the box: a send started or failed (also while the box was on another tab), or logout
+  useEffect(
+    () =>
+      subscribeCommentDraft(claimId, (draft) => {
+        setText(draft.text);
+        setFiles(draft.files);
+      }),
+    [claimId],
+  );
   useEffect(() => () => {
     if (voiceTimer.current) clearTimeout(voiceTimer.current);
   }, []);
@@ -87,22 +99,22 @@ export default function CommentComposer({ claimId, sending, onSend }: Props) {
 
   const canSend = canSendComment({ text, fileCount: files.length, sending: sending || finishingVoice });
 
-  /** Sends what is in the box now. Only what was sent leaves the box, so text typed while sending is kept. */
+  /**
+   * Sends what is in the box now. The comment leaves the box as soon as it is sent off, and is put back if the send
+   * fails. So nothing typed while sending is ever touched, and the sent text cannot reappear (tab switch, voice).
+   */
   const doSend = async () => {
-    const sentText = textRef.current;
-    const sentFiles = filesRef.current;
-    if (!canSendComment({ text: sentText, fileCount: sentFiles.length, sending: sendingRef.current })) return;
+    const current = { text: textRef.current, files: filesRef.current };
+    if (!canSendComment({ text: current.text, fileCount: current.files.length, sending: sendingRef.current })) return;
     setSendFailed(false);
-    const saved = await onSend({ message: sentText.trim(), attachments: sentFiles });
-    if (saved) {
-      const remainingText = textAfterSend(textRef.current, sentText);
-      const remainingFiles = filesAfterSend(filesRef.current, sentFiles);
-      setText(remainingText);
-      setFiles(remainingFiles);
-      setFileErrors([]);
-      saveCommentDraft(claimId, { text: remainingText, files: remainingFiles }); // also right when the box is on another tab
-    } else {
-      setSendFailed(true); // text and files stay in the box so the user can try again
+    setFileErrors([]);
+    const sent = takeCommentForSend(claimId, current);
+    // words still arriving from a recording belong to the comment that was just sent: they must not refill the box
+    ignoreSpeech.current = true;
+    const saved = await onSend({ message: sent.text.trim(), attachments: sent.files });
+    if (!saved) {
+      restoreCommentAfterFailedSend(claimId, sent); // text and files come back so the user can try again
+      setSendFailed(true);
     }
   };
   const doSendRef = useRef(doSend);

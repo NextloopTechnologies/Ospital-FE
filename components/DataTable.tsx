@@ -149,7 +149,7 @@ export function DataTable({
   };
   const openClaimForView = async (row: any) => {
     await eyeTap(roles, row?.id);
-    window.location.assign(`/claims/${row?.refNumber}`);
+    router.push(`/claims/${encodeURIComponent(row?.refNumber)}/detail`); // the Claim Detail page
   };
   const canViewClaim = (row: any) =>
     row?.status !== StatusType.DRAFT &&

@@ -1,5 +1,6 @@
 import api from "@/lib/axios";
 import Cookies from "js-cookie";
+import { clearAllCommentDrafts } from "@/lib/commentDraft";
 
 // Session cookies (no expiry) so they are dropped when the browser closes.
 // js-cookie can't set HttpOnly; that needs the API to set the cookie itself.
@@ -73,6 +74,8 @@ export const logout = () => {
   localStorage.removeItem("hospitalName");
   // "Remember me" must not leave the last email behind for the next person on a shared PC.
   localStorage.removeItem("rememberedEmail");
+  // an unsent comment must not show up for the next person who opens the same claim on this PC
+  clearAllCommentDrafts();
   void clearRuntimeCaches();
 };
 
