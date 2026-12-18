@@ -3,7 +3,7 @@
 // "scenario-save-error" and "scenario-advance-error" fail that action. Documents attached to a query item are also
 // added to the claim's documents (see claimDetail.mock.ts), so the Documents tab shows the same file.
 import { buildDemoQueries } from "@/mocks/claimQuery";
-import { addMockClaimDocument, setMockClaimQueryCount } from "@/services/claimDetail.mock";
+import { addMockClaimDocument, removeMockClaimDocument, setMockClaimQueryCount } from "@/services/claimDetail.mock";
 import { checkCommentFiles } from "@/lib/commentAttachments";
 import { checkAdvance, countOpenQueries, reviewStatusesFor } from "@/lib/claimQuery";
 import type { ClaimQueryService, QueryServiceOptions } from "@/services/claimQuery";
@@ -50,6 +50,31 @@ const itemOf = (query: ClaimQuery, itemId: string): QueryItem => {
   return item;
 };
 
+/** Checks the file, adds it to the claim's documents and puts it on the item as Done. Throws before changing anything. */
+function storeFile(claimId: string, item: QueryItem, file: File) {
+  const { accepted, errors } = checkCommentFiles([file]);
+  if (accepted.length === 0) throw new Error(errors[0] ?? "This file cannot be attached.");
+  const documentId = `qdoc-${++counter}`;
+  addMockClaimDocument(claimId, {
+    id: documentId,
+    fileName: file.name,
+    stage: "QUERY",
+    documentType: item.name,
+    date: new Date().toISOString(),
+    url: typeof URL !== "undefined" && typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : null,
+  });
+  item.attachment = { fileName: file.name, documentId };
+  // the person supplying the file confirms it; the AI's reason for a "check" no longer applies to a new file
+  item.status = "done";
+  item.confirmationDetails = null;
+  item.confirmedBy = null;
+}
+
+/** A file uploaded for a query item leaves the claim's documents with it. A document that was already on the claim stays. */
+function releaseFile(claimId: string, attachment: { documentId: string | null }) {
+  if (attachment.documentId?.startsWith("qdoc-")) removeMockClaimDocument(claimId, attachment.documentId);
+}
+
 export const mockClaimQueryService: ClaimQueryService = {
   async getQueries(claimId, options?: QueryServiceOptions) {
     await wait(DELAY_MS, options?.signal);
@@ -70,20 +95,32 @@ export const mockClaimQueryService: ClaimQueryService = {
     const query = openQuery(claimId, queryId);
     const item = itemOf(query, itemId);
     if (item.status !== "missing") throw new Error("This item already has a file.");
-    const { accepted, errors } = checkCommentFiles([file]);
-    if (accepted.length === 0) throw new Error(errors[0] ?? "This file cannot be attached.");
+    storeFile(claimId, item, file);
+    return structuredClone(query);
+  },
 
-    const documentId = `qdoc-${++counter}`;
-    addMockClaimDocument(claimId, {
-      id: documentId,
-      fileName: file.name,
-      stage: "QUERY",
-      documentType: item.name,
-      date: new Date().toISOString(),
-      url: typeof URL !== "undefined" && typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : null,
-    });
-    item.attachment = { fileName: file.name, documentId };
-    item.status = "done"; // the person attaching it supplies the item; only AI-flagged "check" items need a separate confirmation
+  async replaceFile(claimId, queryId, itemId, file, options?: QueryServiceOptions) {
+    await wait(DELAY_MS, options?.signal);
+    if (claimId.startsWith("scenario-attach-error")) throw new Error("The file could not be uploaded.");
+    const query = openQuery(claimId, queryId);
+    const item = itemOf(query, itemId);
+    if (!item.attachment) throw new Error("This item has no file to replace. Attach a file instead.");
+    const old = item.attachment;
+    storeFile(claimId, item, file); // checks the new file first, so a bad file leaves the old one in place
+    releaseFile(claimId, old);
+    return structuredClone(query);
+  },
+
+  async removeFile(claimId, queryId, itemId, options?: QueryServiceOptions) {
+    await wait(DELAY_MS, options?.signal);
+    const query = openQuery(claimId, queryId);
+    const item = itemOf(query, itemId);
+    if (!item.attachment) throw new Error("This item has no file to remove.");
+    releaseFile(claimId, item.attachment);
+    item.attachment = null;
+    item.status = "missing";
+    item.confirmationDetails = null;
+    item.confirmedBy = null;
     return structuredClone(query);
   },
 

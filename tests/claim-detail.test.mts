@@ -266,7 +266,7 @@ describe("tabs and page", () => {
       "Details",
       "Comments and history",
       "Query (2)",
-      "Enhancement",
+      "Reconsideration",
       "Discharge",
       "Settlement",
       "Documents (12)",

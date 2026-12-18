@@ -23,7 +23,7 @@ import { claimQueryService } from "@/services/claimQuery";
 import { claimDetailService } from "@/services/claimDetail";
 import { QueryCard, replyClock } from "@/components/claim-detail/QueryParts";
 import QueryItemsCard, { itemDetail } from "@/components/claim-detail/QueryItemsCard";
-import QueryReplyCard, { MEDICAL_HELP } from "@/components/claim-detail/QueryReplyCard";
+import QueryReplyCard, { MEDICAL_HELP, SEND_CONFIRM_TEXT } from "@/components/claim-detail/QueryReplyCard";
 import QueryListTable from "@/components/claim-detail/QueryListTable";
 import ClaimQueryTab, { NO_QUERIES_MESSAGE, QUERY_HELP } from "@/components/claim-detail/ClaimQueryTab";
 import { QUERY_TAB, claimTabLabels } from "@/components/claim-detail/ClaimDetailPage";
@@ -175,13 +175,28 @@ describe("requested items", () => {
   });
   it("counts items that are not done, including check items, in the footer", () => {
     assert.equal(pendingItemCount(q2.items), 2);
-    assert.equal(itemsSummary(q2.items), "2 items still missing. You can also add files from the Documents tab.");
-    assert.equal(itemsSummary(q2.items.slice(2)), "1 item still missing. You can also add files from the Documents tab.");
+    assert.equal(itemsSummary(q2.items), "2 items still missing. Attach a file to each one, or confirm it if the file is already there.");
+    assert.equal(itemsSummary(q2.items.slice(2)), "1 item still missing. Attach a file to each one, or confirm it if the file is already there.");
+    // the Documents tab has no upload, so the summary must not send people there
+    assert.doesNotMatch(itemsSummary(q2.items), /Documents tab/);
     assert.equal(itemsSummary(q2.items.slice(0, 1)), "All requested items are complete.");
+  });
+  it("lets a wrong file be replaced or removed: only on items that have a file", () => {
+    assert.equal((out.match(/>Replace file</g) ?? []).length, 2); // check item and done item
+    assert.equal((out.match(/>Remove file</g) ?? []).length, 2);
+    assert.match(out, /aria-label="Replace file for Blood report"/);
+    assert.match(out, /aria-label="Remove file from Blood report"/);
+    assert.doesNotMatch(out, /aria-label="Replace file for Doctor&#x27;s notes"/); // missing: nothing to replace
+    assert.match(out, /Hospital confirms/); // a check item can still be confirmed
+  });
+  it("sends a chosen file to replace or to attach, by which button was used (source)", () => {
+    const src = read("components/claim-detail/QueryItemsCard.tsx");
+    assert.match(src, /void \(chosen\.replace \? onReplace\(chosen\.itemId, file\) : onAttach\(chosen\.itemId, file\)\)/);
+    assert.match(src, /onClick=\{\(\) => choose\(item\.id, true\)\}/);
   });
   it("has no buttons on an answered query", () => {
     const html = render(h(QueryItemsCard, { items: byId(demo(), "q1").items, readOnly: true, onAttach: noop, onConfirm: noop }));
-    assert.doesNotMatch(html, /Attach file|Hospital confirms/);
+    assert.doesNotMatch(html, /Attach file|Hospital confirms|Replace file|Remove file/);
   });
   it("accepts the document types and lets only one action run (source)", () => {
     assert.match(out, /accept="\.pdf,\.jpg,\.jpeg,\.png,\.doc,\.docx,\.xls,\.xlsx"/);
@@ -240,6 +255,27 @@ describe("reply card", () => {
     assert.doesNotMatch(html, /Save draft|Send to insurer|Send for/);
     assert.match(html, /Sent to the insurer 28 Nov 2026, 18:50/);
     assert.equal((html.match(/data-state="completed"/g) ?? []).length, 3); // the skipped step is not "completed"
+  });
+  it("asks before sending to the insurer, which cannot be undone (source)", () => {
+    const src = read("components/claim-detail/QueryReplyCard.tsx");
+    assert.match(SEND_CONFIRM_TEXT, /cannot be undone/);
+    assert.match(src, /const isFinalStep = check\.ok === true && check\.next === "sent"/);
+    // the main button opens the question for the last step and moves on directly for the review steps
+    assert.match(src, /onClick=\{\(\) => \(isFinalStep \? setConfirmingSend\(true\) : void advance\(\)\)\}/);
+    // only the dialog's own button sends
+    assert.match(src, /<DialogTitle>Send this reply to \{query\.payerName\}\?<\/DialogTitle>/);
+    assert.match(src, /Cancel[\s\S]*Send to insurer/);
+    assert.equal((src.match(/void advance\(\)/g) ?? []).length, 2); // the review steps, and the dialog's Send
+    assert.match(src, /setConfirmingSend\(false\); \/\/ on a failure/);
+  });
+  it("does not show the question until the main button is pressed", () => {
+    const q3 = byId(demo(), "q3");
+    const ready: ClaimQuery = { ...q3, items: q3.items.map((i) => ({ ...i, status: "done" as const })), reply: { ...q3.reply, currentStep: "drafted" } };
+    const html = render(h(QueryReplyCard, { query: ready, onSave: noop, onAdvance: noop }));
+    assert.match(html, /<button[^>]*>Send for internal review<\/button>/);
+    const last = render(h(QueryReplyCard, { query: { ...ready, reply: { ...ready.reply, currentStep: "internal_review" } }, onSave: noop, onAdvance: noop }));
+    assert.match(last, /<button[^>]*>Send to insurer<\/button>/);
+    for (const page of [html, last]) assert.doesNotMatch(page, /role="dialog"|cannot be undone/); // closed until asked for
   });
   it("keeps the text when saving or moving on fails, and shows the error (source)", () => {
     const src = read("components/claim-detail/QueryReplyCard.tsx");
@@ -345,7 +381,7 @@ describe("tab states", () => {
     const parts = read("components/claim-detail/QueryParts.tsx");
     assert.match(parts, /grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4/);
     assert.match(read("components/claim-detail/QueryItemsCard.tsx"), /flex-col[^"]*sm:flex-row/);
-    assert.match(read("components/claim-detail/QueryReplyCard.tsx"), /grid-cols-2[^"]*sm:grid-cols-4/);
+    assert.match(read("components/claim-detail/StepProgress.tsx"), /grid-cols-2[^"]*sm:grid-cols-4/); // the step bar is shared with Reconsideration
   });
 });
 
@@ -387,6 +423,58 @@ describe("mock query service", () => {
     await assert.rejects(claimQueryService.confirmItem("svc-4", "q2", "q2-i3"), /marked Check/);
   });
 
+  it("replaces a wrong file on a Check item: the new file is Done and shows in Documents", async () => {
+    await claimQueryService.getQueries("fix-1");
+    const before = await claimDetailService.getClaimDetail("fix-1");
+    const query = await claimQueryService.replaceFile("fix-1", "q2", "q2-i2", pdf("blood-report-correct.pdf"));
+    const item = query.items.find((i) => i.id === "q2-i2")!;
+    assert.equal(item.status, "done");
+    assert.equal(item.attachment?.fileName, "blood-report-correct.pdf");
+    assert.equal(item.confirmationDetails, null); // the AI's reason was about the old file
+    const after = await claimDetailService.getClaimDetail("fix-1");
+    assert.ok(after.documents.some((d) => d.fileName === "blood-report-correct.pdf" && d.stage === "QUERY"));
+    // the old blood report was already a claim document, so it stays in Documents
+    assert.ok(after.documents.some((d) => d.id === "d3"));
+    assert.equal(after.documents.length, before.documents.length + 1);
+  });
+  it("removes a file that was attached by mistake, from the item and from Documents", async () => {
+    await claimQueryService.getQueries("fix-2");
+    const attached = await claimQueryService.attachFile("fix-2", "q2", "q2-i3", pdf("wrong.pdf"));
+    const documentId = attached.items[2].attachment?.documentId as string;
+    assert.ok((await claimDetailService.getClaimDetail("fix-2")).documents.some((d) => d.id === documentId));
+
+    const removed = await claimQueryService.removeFile("fix-2", "q2", "q2-i3");
+    assert.equal(removed.items[2].status, "missing");
+    assert.equal(removed.items[2].attachment, null);
+    assert.equal(pendingItemCount(removed.items), 2);
+    assert.ok(!(await claimDetailService.getClaimDetail("fix-2")).documents.some((d) => d.id === documentId));
+  });
+  it("replacing a file removes the earlier upload from Documents, and a bad new file changes nothing", async () => {
+    await claimQueryService.getQueries("fix-3");
+    const first = await claimQueryService.attachFile("fix-3", "q2", "q2-i3", pdf("notes-v1.pdf"));
+    const firstId = first.items[2].attachment?.documentId as string;
+    await assert.rejects(claimQueryService.replaceFile("fix-3", "q2", "q2-i3", pdf("virus.exe")), /not supported/);
+    assert.equal((await claimQueryService.getQuery("fix-3", "q2")).items[2].attachment?.fileName, "notes-v1.pdf");
+    assert.ok((await claimDetailService.getClaimDetail("fix-3")).documents.some((d) => d.id === firstId));
+
+    await claimQueryService.replaceFile("fix-3", "q2", "q2-i3", pdf("notes-v2.pdf"));
+    const docs = (await claimDetailService.getClaimDetail("fix-3")).documents;
+    assert.ok(!docs.some((d) => d.id === firstId));
+    assert.ok(docs.some((d) => d.fileName === "notes-v2.pdf"));
+  });
+  it("takes a Done or Check item back to missing when its file is removed, keeping a document that was already on the claim", async () => {
+    await claimQueryService.getQueries("fix-4");
+    const removed = await claimQueryService.removeFile("fix-4", "q2", "q2-i2");
+    assert.equal(removed.items[1].status, "missing");
+    assert.equal(removed.items[1].confirmationDetails, null);
+    assert.ok((await claimDetailService.getClaimDetail("fix-4")).documents.some((d) => d.id === "d3"));
+  });
+  it("refuses to replace or remove when there is no file, or when the query is answered", async () => {
+    await assert.rejects(claimQueryService.replaceFile("fix-5", "q2", "q2-i3", pdf()), /no file to replace/);
+    await assert.rejects(claimQueryService.removeFile("fix-5", "q2", "q2-i3"), /no file to remove/);
+    await assert.rejects(claimQueryService.removeFile("fix-5", "q1", "q1-i1"), /answered/);
+    await assert.rejects(claimQueryService.replaceFile("fix-5", "q1", "q1-i1", pdf()), /answered/);
+  });
   it("saves the draft without moving the reply, and never touches the insurer's text", async () => {
     const original = byId(await claimQueryService.getQueries("svc-5"), "q2");
     const saved = await claimQueryService.saveDraft("svc-5", "q2", "My edited reply");
@@ -467,6 +555,11 @@ describe("hook and wiring (source)", () => {
   it("leaves the query unchanged when an action fails", () => {
     assert.match(hook, /\} catch \(e\) \{\s+setError\(/);
     assert.match(hook, /setQueries\(\(current\) => current\.map\(\(q\) => \(q\.id === updated\.id \? updated : q\)\)\)/);
+  });
+  it("runs replace and remove like the other actions: one at a time, and the page reloads Documents (source)", () => {
+    assert.match(hook, /run\("replace", itemId, "The file could not be replaced\.", \(\) => service\.replaceFile\(/);
+    assert.match(hook, /run\("remove", itemId, "The file could not be removed\.", \(\) => service\.removeFile\(/);
+    assert.match(hook, /if \(action !== "save"\) onChangedRef\.current\?\.\(\)/);
   });
   it("tells the page to reload after a change, but not after saving a draft", () => {
     assert.match(hook, /if \(action !== "save"\) onChangedRef\.current\?\.\(\)/);

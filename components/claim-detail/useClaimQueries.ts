@@ -6,7 +6,7 @@ import { claimQueryService, type ClaimQueryService } from "@/services/claimQuery
 import type { ClaimQuery } from "@/types/claimQuery";
 
 export type QueriesStatus = "loading" | "ready" | "error";
-export type QueryAction = "attach" | "confirm" | "save" | "advance";
+export type QueryAction = "attach" | "replace" | "remove" | "confirm" | "save" | "advance";
 
 /** What is being done right now, so only that button shows a spinner. */
 export type Busy = { action: QueryAction; itemId?: string } | null;
@@ -85,6 +85,16 @@ export function useClaimQueries(claimId: string, options: { service?: ClaimQuery
     [claimId, selected, run, service],
   );
 
+  const replaceFile = useCallback(
+    (itemId: string, file: File) => selected ? run("replace", itemId, "The file could not be replaced.", () => service.replaceFile(claimId, selected.id, itemId, file)) : Promise.resolve(false),
+    [claimId, selected, run, service],
+  );
+
+  const removeFile = useCallback(
+    (itemId: string) => selected ? run("remove", itemId, "The file could not be removed.", () => service.removeFile(claimId, selected.id, itemId)) : Promise.resolve(false),
+    [claimId, selected, run, service],
+  );
+
   const confirmItem = useCallback(
     (itemId: string) => selected ? run("confirm", itemId, "The item could not be confirmed.", () => service.confirmItem(claimId, selected.id, itemId)) : Promise.resolve(false),
     [claimId, selected, run, service],
@@ -107,5 +117,5 @@ export function useClaimQueries(claimId: string, options: { service?: ClaimQuery
     [claimId, selected, run, service],
   );
 
-  return { queries, status, selected, select, busy, error, clearError: () => setError(null), reload, attachFile, confirmItem, saveDraft, advance };
+  return { queries, status, selected, select, busy, error, clearError: () => setError(null), reload, attachFile, replaceFile, removeFile, confirmItem, saveDraft, advance };
 }
