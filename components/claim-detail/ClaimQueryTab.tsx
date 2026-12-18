@@ -67,6 +67,8 @@ export default function ClaimQueryTab({ claimId, service, onChanged }: Props) {
             busy={q.busy}
             error={q.error}
             onAttach={q.attachFile}
+            onReplace={q.replaceFile}
+            onRemove={q.removeFile}
             onConfirm={q.confirmItem}
           />
           <QueryReplyCard key={`reply-${selected.id}`} query={selected} busy={q.busy} error={q.error} onSave={q.saveDraft} onAdvance={q.advance} />

@@ -12,6 +12,16 @@ export interface ClaimQueryService {
   getQuery(claimId: string, queryId: string, options?: QueryServiceOptions): Promise<ClaimQuery>;
   /** Attaches a file to a missing item and adds it to the claim's documents. Returns the query as it is afterwards. */
   attachFile(claimId: string, queryId: string, itemId: string, file: File, options?: QueryServiceOptions): Promise<ClaimQuery>;
+  /**
+   * Swaps the file on an item that already has one (a wrong file, or a Check item that needs a new document).
+   * The new file is added to the claim's documents; a file that was uploaded for this item is removed from them.
+   */
+  replaceFile(claimId: string, queryId: string, itemId: string, file: File, options?: QueryServiceOptions): Promise<ClaimQuery>;
+  /**
+   * Takes the file off the item, which is missing again. A file that was uploaded for this item is also removed from the
+   * claim's documents; a document that was already on the claim stays there.
+   */
+  removeFile(claimId: string, queryId: string, itemId: string, options?: QueryServiceOptions): Promise<ClaimQuery>;
   /** A person confirms a "check" item, which becomes done. */
   confirmItem(claimId: string, queryId: string, itemId: string, options?: QueryServiceOptions): Promise<ClaimQuery>;
   /** Saves the reply text. Does not move the reply and sends nothing to the insurer. */

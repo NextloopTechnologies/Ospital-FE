@@ -39,7 +39,7 @@ export function itemsSummary(items: Pick<QueryItem, "status">[]): string {
   const pending = pendingItemCount(items);
   if (items.length === 0) return "The insurer did not ask for any items.";
   if (pending === 0) return "All requested items are complete.";
-  return `${pending} ${pending === 1 ? "item" : "items"} still missing. You can also add files from the Documents tab.`;
+  return `${pending} ${pending === 1 ? "item" : "items"} still missing. Attach a file to each one, or confirm it if the file is already there.`;
 }
 
 export const ITEM_STATUS_LABELS = { missing: "Missing", check: "Check", done: "Done" } as const;

@@ -18,6 +18,10 @@ type Props = {
   busy?: Busy;
   error?: ActionError;
   onAttach: (itemId: string, file: File) => Promise<boolean>;
+  /** swaps the file on an item that has one (a wrong file) */
+  onReplace: (itemId: string, file: File) => Promise<boolean>;
+  /** takes the file off the item, which is missing again */
+  onRemove: (itemId: string) => Promise<boolean>;
   onConfirm: (itemId: string) => Promise<boolean>;
 };
 
@@ -29,14 +33,14 @@ export function itemDetail(item: QueryItem): string | null {
   return null;
 }
 
-export default function QueryItemsCard({ items, readOnly = false, busy = null, error = null, onAttach, onConfirm }: Props) {
+export default function QueryItemsCard({ items, readOnly = false, busy = null, error = null, onAttach, onReplace, onRemove, onConfirm }: Props) {
   const input = useRef<HTMLInputElement>(null);
-  const target = useRef<string | null>(null);
+  const target = useRef<{ itemId: string; replace: boolean } | null>(null);
   const [fileError, setFileError] = useState<{ itemId: string; message: string } | null>(null);
   const working = busy !== null;
 
-  const choose = (itemId: string) => {
-    target.current = itemId;
+  const choose = (itemId: string, replace: boolean) => {
+    target.current = { itemId, replace };
     setFileError(null);
     input.current?.click();
   };
@@ -44,11 +48,12 @@ export default function QueryItemsCard({ items, readOnly = false, busy = null, e
   const onPick = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    const itemId = target.current;
-    if (!file || !itemId) return;
+    const chosen = target.current;
+    if (!file || !chosen) return;
+    // a bad file is refused here and the item keeps the file it has
     const { errors } = checkCommentFiles([file]);
-    if (errors.length > 0) return setFileError({ itemId, message: errors[0] });
-    void onAttach(itemId, file);
+    if (errors.length > 0) return setFileError({ itemId: chosen.itemId, message: errors[0] });
+    void (chosen.replace ? onReplace(chosen.itemId, file) : onAttach(chosen.itemId, file));
   };
 
   return (
@@ -66,8 +71,9 @@ export default function QueryItemsCard({ items, readOnly = false, busy = null, e
         {items.map((item) => {
           const detail = itemDetail(item);
           const rowError = fileError?.itemId === item.id ? fileError.message : error?.itemId === item.id ? error.message : null;
-          const attaching = busy?.action === "attach" && busy.itemId === item.id;
-          const confirming = busy?.action === "confirm" && busy.itemId === item.id;
+          const doing = (action: string) => busy?.action === action && busy.itemId === item.id;
+          const attaching = doing("attach");
+          const confirming = doing("confirm");
           return (
             <li key={item.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
               <div className="min-w-0">
@@ -85,7 +91,7 @@ export default function QueryItemsCard({ items, readOnly = false, busy = null, e
               <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
                 <StatusChip tone={item.status === "done" ? "success" : "warning"} label={ITEM_STATUS_LABELS[item.status]} showIcon={false} />
                 {!readOnly && item.status === "missing" && (
-                  <Button type="button" variant="outline" size="sm" loading={attaching} disabled={working} onClick={() => choose(item.id)}>
+                  <Button type="button" variant="outline" size="sm" loading={attaching} disabled={working} onClick={() => choose(item.id, false)}>
                     Attach file
                   </Button>
                 )}
@@ -93,6 +99,17 @@ export default function QueryItemsCard({ items, readOnly = false, busy = null, e
                   <Button type="button" size="sm" loading={confirming} disabled={working} onClick={() => void onConfirm(item.id)}>
                     Hospital confirms
                   </Button>
+                )}
+                {/* a wrong file can be swapped or taken off, whether it is waiting to be confirmed or already done */}
+                {!readOnly && item.attachment && (
+                  <>
+                    <Button type="button" variant="outline" size="sm" loading={doing("replace")} disabled={working} aria-label={`Replace file for ${item.name}`} onClick={() => choose(item.id, true)}>
+                      Replace file
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" loading={doing("remove")} disabled={working} aria-label={`Remove file from ${item.name}`} onClick={() => void onRemove(item.id)}>
+                      Remove file
+                    </Button>
+                  </>
                 )}
               </div>
             </li>
