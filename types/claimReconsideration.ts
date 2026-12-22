@@ -49,6 +49,12 @@ export type InsurerDecision = {
   note: string | null;
 };
 
+/** Why the medical reviewer sent a letter back to be fixed, and who did it. */
+export type ReturnedLetter = { by: string; reason: string; at: string };
+
+/** The signed-in person, as the session knows them. */
+export type ReviewActor = { name: string; role: string | null };
+
 /** One reconsideration attempt (one row of "Review requests on this claim"). */
 export type ReviewRequest = {
   id: string;
@@ -61,6 +67,8 @@ export type ReviewRequest = {
   approvedBy: string | null;
   sentAt: string | null;
   insurerDecision: InsurerDecision | null;
+  /** set while the letter is back with the writer after the medical reviewer sent it back; cleared when it goes to review again */
+  returned: ReturnedLetter | null;
 };
 
 /** What the AI wrote for the first attempt. It is only a draft and is never sent by itself. */

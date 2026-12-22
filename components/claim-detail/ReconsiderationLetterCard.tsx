@@ -7,11 +7,24 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AiBadge, AutoBadge } from "./QueryParts";
 import StepProgress from "./StepProgress";
-import { MEDICAL_REVIEW_HELP, checkReconAction, isLetterEditable, reconStatusText, reconSteps, type ReconAction } from "@/lib/reconsideration";
+import {
+  MEDICAL_REVIEW_HELP,
+  NEW_APPEAL_HELP,
+  RETURN_HELP,
+  REVIEWER_ONLY_TEXT,
+  checkReconAction,
+  checkReturnReason,
+  isLetterEditable,
+  isMedicalReviewer,
+  reconStatusText,
+  reconSteps,
+  type ReconAction,
+  type SimpleCheck,
+} from "@/lib/reconsideration";
 import { cn } from "@/lib/utils";
 import type { ReconBusy, ReconError } from "./useReconsideration";
 import type { ClaimDocument } from "@/types/claimDetail";
-import type { ReconsiderationData, Rejection, ReviewRequest } from "@/types/claimReconsideration";
+import type { ReconsiderationData, Rejection, ReviewActor, ReviewRequest } from "@/types/claimReconsideration";
 
 export const SEND_LETTER_CONFIRM_TEXT = "The letter and the chosen papers go to the insurer straight away. They cannot be recalled or edited afterwards.";
 export const PAPERS_HINT = "Copies; the originals stay unchanged.";
@@ -32,7 +45,16 @@ type Props = {
   onSave: () => Promise<boolean>;
   /** runs the main button's step: ask for medical review, confirm the review, or send to the insurer */
   onAction: (action: ReconAction) => Promise<boolean>;
+  /** the signed-in person; only a medical reviewer can approve a letter or send it back */
+  actor?: ReviewActor | null;
+  /** the medical reviewer sends the letter back with a reason */
+  onReturn?: (reason: string) => Promise<boolean>;
+  /** whether another appeal can start now (see checkNewAppeal); null when the newest attempt was not upheld */
+  newAppeal?: SimpleCheck | null;
+  onStartAppeal?: () => Promise<boolean>;
 };
+
+export const RETURN_REASON_LABEL = "What needs to be fixed";
 
 /** Option 1: the AI's letter, the papers to attach, the four steps and the main button. */
 export default function ReconsiderationLetterCard({
@@ -49,17 +71,34 @@ export default function ReconsiderationLetterCard({
   onToggle,
   onSave,
   onAction,
+  actor = null,
+  onReturn,
+  newAppeal = null,
+  onStartAppeal,
 }: Props) {
   const [confirmingSend, setConfirmingSend] = useState(false);
+  const [returning, setReturning] = useState(false);
+  const [returnReason, setReturnReason] = useState("");
+  const isReviewer = isMedicalReviewer(actor?.role);
+  const inReview = request?.currentStep === "medical_review" && acceptance === null;
+  const returnCheck = checkReturnReason(returnReason);
   const editable = isLetterEditable({ acceptance }, request);
   const working = busy !== null;
   // the button reflects the letter and papers on screen, so what is checked is what would be sent
-  const check = checkReconAction({ request, rejection, letter, selectedDocumentIds: selectedIds, closed: acceptance !== null });
-  const shownError = error && ["save", "advance", "confirm"].includes(error.action) ? error.message : null;
+  const check = checkReconAction({ request, rejection, letter, selectedDocumentIds: selectedIds, closed: acceptance !== null, isReviewer });
+  const shownError = error && ["save", "advance", "confirm", "return", "appeal"].includes(error.action) ? error.message : null;
 
   const run = async (action: ReconAction) => {
     await onAction(action);
     setConfirmingSend(false); // on a failure the error is shown on the card and the request stays as it was
+  };
+
+  const sendBack = async () => {
+    if (!onReturn || returnCheck.ok === false) return;
+    if (await onReturn(returnReason)) {
+      setReturning(false);
+      setReturnReason("");
+    }
   };
 
   return (
@@ -145,11 +184,61 @@ export default function ReconsiderationLetterCard({
             {check.label}
           </Button>
         )}
+        {inReview && (
+          <Button type="button" variant="outline" disabled={!isReviewer || working || !onReturn} title={isReviewer ? undefined : REVIEWER_ONLY_TEXT} onClick={() => setReturning(true)}>
+            Send back to writer
+          </Button>
+        )}
         <div aria-live="polite" className="min-w-0 text-xs">
           {check.ok === false && check.label && <span className="text-muted-foreground">{check.reason}</span>}
           {saved && <span className="ml-2 text-success-text">Draft saved.</span>}
         </div>
       </div>
+
+      {newAppeal && (
+        <div data-slot="new-appeal" className="mt-4 rounded-lg border bg-muted p-3 text-sm">
+          <p className="text-foreground">{NEW_APPEAL_HELP}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Button type="button" loading={busy === "appeal"} disabled={newAppeal.ok === false || working || !onStartAppeal} onClick={() => void onStartAppeal?.()}>
+              Start another appeal
+            </Button>
+            {newAppeal.ok === false && <span className="text-xs text-muted-foreground">{newAppeal.reason}</span>}
+          </div>
+        </div>
+      )}
+
+      <Dialog open={returning} onOpenChange={(open) => !working && setReturning(open)}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>Send this letter back?</DialogTitle>
+            <DialogDescription>{RETURN_HELP}</DialogDescription>
+          </DialogHeader>
+          <label htmlFor="recon-return-reason" className="text-xs text-muted-foreground">
+            {RETURN_REASON_LABEL}
+          </label>
+          <textarea
+            id="recon-return-reason"
+            value={returnReason}
+            onChange={(event) => setReturnReason(event.target.value)}
+            rows={4}
+            className="focus-ring w-full resize-y break-words rounded-lg border bg-background p-3 text-sm outline-none"
+          />
+          {shownError && error?.action === "return" && (
+            <p role="alert" className="flex items-start gap-1.5 break-words text-xs text-critical-text">
+              <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              {shownError}
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={working} onClick={() => setReturning(false)}>
+              Cancel
+            </Button>
+            <Button type="button" loading={busy === "return"} disabled={working || returnCheck.ok === false} onClick={() => void sendBack()}>
+              Send back
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={confirmingSend} onOpenChange={(open) => !working && setConfirmingSend(open)}>
         <DialogContent size="sm">
@@ -168,7 +257,7 @@ export default function ReconsiderationLetterCard({
         </DialogContent>
       </Dialog>
 
-      {shownError && (
+      {shownError && error?.action !== "return" && (
         <p role="alert" className="mt-2 flex items-start gap-1.5 break-words text-xs text-critical-text">
           <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           {shownError} Your letter and papers are still here.

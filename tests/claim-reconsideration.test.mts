@@ -13,8 +13,14 @@ import {
   appealWindow,
   causeNeedsConfirmation,
   checkAccept,
+  MEDICAL_REVIEWER_ROLES,
+  REVIEWER_ONLY_TEXT,
+  checkNewAppeal,
   checkReconAction,
+  checkReturnReason,
+  checkReviewer,
   checkWriteOffReason,
+  isMedicalReviewer,
   confirmationFor,
   isLetterEditable,
   reconSteps,
@@ -68,6 +74,9 @@ const letterCard = (data: ReconsiderationData, over: Record<string, unknown> = {
     }),
   );
 };
+
+const DOCTOR = { name: "Dr. Kavita Rao", role: "DOCTOR" };
+const MANAGER = { name: "Asha Verma", role: "HOSPITAL_MANAGER" };
 
 const unique = (() => {
   let n = 0;
@@ -147,10 +156,164 @@ describe("medical-necessity confirmation", () => {
   });
 });
 
+describe("who may review, send back and appeal again", () => {
+  const svc = claimReconsiderationService;
+  const id = () => unique("review");
+
+  it("knows who a medical reviewer is, also from a list of roles, and nobody else", () => {
+    for (const role of MEDICAL_REVIEWER_ROLES) assert.equal(isMedicalReviewer(role), true, role);
+    assert.equal(isMedicalReviewer("HOSPITAL,DOCTOR"), true);
+    for (const role of ["HOSPITAL_MANAGER", "ADMIN", "SUPER_ADMIN", "HOSPITAL", "", null, undefined]) assert.equal(isMedicalReviewer(role), false, String(role));
+    assert.equal(checkReviewer(null).ok, false);
+    assert.equal(checkReviewer(MANAGER).ok, false);
+    assert.equal(checkReviewer(DOCTOR).ok, true);
+  });
+  it("does not offer Confirm medical review to someone who is not the reviewer", () => {
+    const inReview = { currentStep: "medical_review" as const, medicalReviewStatus: "in_review" as const };
+    const base = { request: inReview, rejection: { cause: "eligibility" as const, medicalReviewStatus: "not_required" as const }, letter: "x", selectedDocumentIds: ["d1"] };
+    assert.deepEqual(checkReconAction(base), { ok: false, reason: REVIEWER_ONLY_TEXT, label: "Confirm medical review" });
+    assert.equal(checkReconAction({ ...base, isReviewer: true }).ok, true);
+  });
+  it("refuses a manager who approves the letter, and records the doctor who did", async () => {
+    const a = id();
+    await svc.advanceReconsideration(a, "drafted");
+    await assert.rejects(svc.confirmMedicalReview(a, MANAGER), /Only the medical reviewer/);
+    const unchanged = await svc.getReconsideration(a);
+    assert.equal(unchanged.requests[0].medicalReviewStatus, "in_review");
+    assert.equal(unchanged.requests[0].approvedBy, null);
+    const done = await svc.confirmMedicalReview(a, DOCTOR);
+    assert.equal(done.requests[0].approvedBy, "Dr. Kavita Rao"); // the real person, not a fixed name
+  });
+  it("sends a letter back with a reason, unlocks it, and clears the approval", async () => {
+    const a = id();
+    await svc.advanceReconsideration(a, "drafted");
+    await assert.rejects(svc.returnMedicalReview(a, "Add the clinic paper.", MANAGER), /Only the medical reviewer/);
+    await assert.rejects(svc.returnMedicalReview(a, "   ", DOCTOR), /what needs to be fixed/);
+    const back = await svc.returnMedicalReview(a, "  Add the clinic paper.  ", DOCTOR);
+    const request = back.requests[0];
+    assert.deepEqual([request.currentStep, request.medicalReviewStatus, request.approvedBy], ["drafted", "pending", null]);
+    assert.equal(request.returned?.by, "Dr. Kavita Rao");
+    assert.equal(request.returned?.reason, "Add the clinic paper.");
+    assert.equal(isLetterEditable({ acceptance: null }, request), true);
+    assert.match(reconStatusText(request, back.rejection!), /Sent back by Dr\. Kavita Rao: Add the clinic paper\./);
+    await svc.saveLetterDraft(a, "Better letter", ["d1", "d2"]); // the writer can fix it now
+    const again = await svc.advanceReconsideration(a, "drafted");
+    assert.equal(again.requests[0].currentStep, "medical_review");
+    assert.equal(again.requests[0].returned, null); // the note goes away once it is back in review
+  });
+  it("makes a medical cause be confirmed again after the letter was sent back", async () => {
+    const a = id();
+    await svc.advanceReconsideration(a, "drafted");
+    await svc.confirmMedicalReview(a, DOCTOR);
+    assert.equal((await svc.getReconsideration(a)).rejection?.medicalReviewStatus, "confirmed");
+    const back = await svc.returnMedicalReview(a, "Cause is wrong.", DOCTOR);
+    assert.equal(back.rejection?.medicalReviewStatus, "pending");
+  });
+  it("cannot send a letter back that is not in review, was sent, or the claim is closed", async () => {
+    const a = id();
+    await assert.rejects(svc.returnMedicalReview(a, "x", DOCTOR), /not in medical review/);
+    await assert.rejects(svc.returnMedicalReview("scenario-sent-1", "x", DOCTOR), /not in medical review/);
+    await assert.rejects(svc.returnMedicalReview("scenario-accepted-1", "x", DOCTOR), /closed/);
+    await assert.rejects(svc.returnMedicalReview("scenario-return-error-1", "x", DOCTOR), /could not be sent back/);
+  });
+  it("checks the reason on its own", () => {
+    assert.equal(checkReturnReason("").ok, false);
+    assert.equal(checkReturnReason("Fix it").ok, true);
+  });
+
+  describe("another appeal", () => {
+    const upheld = (over: Partial<ReconsiderationData> = {}) => {
+      const data = buildScenario("scenario-history", NOW);
+      data.requests = [{ ...data.requests[0] }]; // only the answered first attempt
+      return { ...data, ...over };
+    };
+    it("is allowed after the insurer upheld the newest attempt while the window is open", () => {
+      assert.equal(checkNewAppeal(upheld(), NOW).ok, true);
+      const noLimit = upheld();
+      noLimit.rejection!.appealDeadline = null;
+      assert.equal(checkNewAppeal(noLimit, NOW).ok, true);
+    });
+    it("is refused while an attempt is open, after an approval, after an acceptance, with no rejection, or once the window closed", () => {
+      const open = buildScenario("scenario-medical-pending", NOW);
+      assert.match((checkNewAppeal(open, NOW) as { reason: string }).reason, /not been answered/);
+      assert.match((checkNewAppeal(buildScenario("scenario-decided", NOW), NOW) as { reason: string }).reason, /nothing to appeal/);
+      assert.match((checkNewAppeal(upheld({ acceptance: { acceptedAt: "x", acceptedBy: "y", status: "accepted" } }), NOW) as { reason: string }).reason, /closed/);
+      assert.match((checkNewAppeal(upheld({ rejection: null }), NOW) as { reason: string }).reason, /no rejection/);
+      const late = upheld();
+      late.rejection!.appealDeadline = "2026-12-01";
+      assert.match((checkNewAppeal(late, NOW) as { reason: string }).reason, /window is closed/);
+    });
+    it("starts attempt 2 from the last letter and papers, keeps attempt 1, and is not duplicated", async () => {
+      const a = unique("scenario-upheld");
+      const before = await svc.getReconsideration(a);
+      assert.equal(before.requests.length, 1);
+      const after = await svc.startNewAppeal(a);
+      assert.deepEqual(after.requests.map((r) => [r.attempt, r.currentStep, r.insurerDecision?.outcome ?? null]), [[1, "decided", "upheld"], [2, "drafted", null]]);
+      assert.equal(after.requests[1].letter, before.requests[0].letter);
+      assert.deepEqual(after.requests[1].selectedDocumentIds, before.requests[0].selectedDocumentIds);
+      assert.equal(after.requests[1].approvedBy, null); // the new letter needs its own review
+      assert.equal(after.rejection?.medicalReviewStatus, "pending");
+      assert.equal(activeRequest(after.requests)?.attempt, 2);
+      await assert.rejects(svc.startNewAppeal(a), /not been answered/); // a second click does not add attempt 3
+      assert.equal((await svc.getReviewRequests(a)).length, 2);
+    });
+    it("refuses a new appeal when the insurer approved the claim, or the history already has an open attempt", async () => {
+      await assert.rejects(svc.startNewAppeal(unique("scenario-decided")), /nothing to appeal/);
+      await assert.rejects(svc.startNewAppeal(unique("scenario-history")), /not been answered/);
+    });
+    it("fails with a message and changes nothing on a service error", async () => {
+      await assert.rejects(svc.startNewAppeal("scenario-appeal-error-1"), /could not be started/);
+    });
+  });
+});
+
+describe("the review and appeal controls", () => {
+  it("shows Send back to writer while in review, disabled for a non-reviewer with the reason in its title", () => {
+    const review = letterCard(scenario("medical-pending"));
+    const back = buttonWith(review, "Send back to writer");
+    assert.ok(back);
+    assert.equal(isDisabled(back), true);
+    assert.match(back!, new RegExp(REVIEWER_ONLY_TEXT.replace(/[().]/g, "\\$&")));
+    assert.equal(isDisabled(buttonWith(review, "Confirm medical review")), true);
+    assert.match(review, /Only the medical reviewer/);
+  });
+  it("enables both review buttons for the medical reviewer", () => {
+    const review = letterCard(scenario("medical-pending"), { actor: DOCTOR, onReturn: noop });
+    assert.equal(isDisabled(buttonWith(review, "Send back to writer")), false);
+    assert.equal(isDisabled(buttonWith(review, "Confirm medical review")), false);
+  });
+  it("has no send-back button before review, after approval was sent, or after the claim is closed", () => {
+    for (const name of ["no-request", "sent", "decided", "accepted"]) assert.equal(buttonWith(letterCard(scenario(name), { actor: DOCTOR, onReturn: noop }), "Send back to writer"), undefined, name);
+    assert.equal(buttonWith(letterCard(demo(), { actor: DOCTOR, onReturn: noop }), "Send back to writer"), undefined);
+  });
+  it("shows why a letter came back on the draft", () => {
+    const data = demo();
+    data.requests[0].returned = { by: "Dr. Kavita Rao", reason: "Add the clinic paper.", at: "2026-12-07T10:00:00" };
+    assert.match(letterCard(data), /Sent back by Dr\. Kavita Rao: Add the clinic paper\./);
+  });
+  it("offers Start another appeal only when the insurer upheld the request, and says why when it cannot start", () => {
+    assert.equal(buttonWith(letterCard(scenario("decided")), "Start another appeal"), undefined);
+    const ok = letterCard(scenario("decided"), { newAppeal: { ok: true }, onStartAppeal: noop });
+    assert.equal(isDisabled(buttonWith(ok, "Start another appeal")), false);
+    const closed = letterCard(scenario("decided"), { newAppeal: { ok: false, reason: "The appeal window is closed." }, onStartAppeal: noop });
+    assert.equal(isDisabled(buttonWith(closed, "Start another appeal")), true);
+    assert.match(closed, /The appeal window is closed\./);
+  });
+  it("the tab reads who is signed in and passes it on; a new attempt resets the letter (source)", () => {
+    const tab = read("components/claim-detail/ClaimReconsiderationTab.tsx");
+    assert.match(tab, /useSessionActor\(\)/);
+    assert.match(tab, /useReconsideration\(claimId, \{ service, actor: who, onChanged \}\)/);
+    assert.match(tab, /onReturn=\{r\.returnReview\}/);
+    assert.match(tab, /onStartAppeal=\{r\.startAppeal\}/);
+    assert.match(tab, /shownRequestId/);
+    assert.match(read("components/claim-detail/useReconsideration.ts"), /service\.confirmMedicalReview\(claimId, actorRef\.current\)/);
+  });
+});
+
 describe("the letter workflow rules", () => {
   const rejection = (over = {}) => ({ cause: "eligibility" as const, medicalReviewStatus: "not_required" as const, ...over });
   const request = (over: Partial<ReviewRequest> = {}) => ({ currentStep: "drafted" as const, medicalReviewStatus: "pending" as const, ...over });
-  const input = (over: Record<string, unknown> = {}) => ({ request: request(), rejection: rejection(), letter: "Dear TPA", selectedDocumentIds: ["d1"], ...over });
+  const input = (over: Record<string, unknown> = {}) => ({ request: request(), rejection: rejection(), letter: "Dear TPA", selectedDocumentIds: ["d1"], isReviewer: true, ...over });
 
   it("starts with Send for medical review, and it is allowed with a letter and a paper", () => {
     assert.deepEqual(checkReconAction(input()), { ok: true, action: "request_review", label: "Send for medical review" });
@@ -535,7 +698,7 @@ describe("the tab", () => {
     assert.equal(RECONSIDERATION_TAB, 3);
     assert.equal(claimTabLabels({ queryCount: 0, documents: [] })[RECONSIDERATION_TAB], "Reconsideration");
     const page = read("components/claim-detail/ClaimDetailPage.tsx");
-    assert.match(page, /activeTab === RECONSIDERATION_TAB && <ClaimReconsiderationTab claimId=\{claim\.id\} documents=\{claim\.documents\}/);
+    assert.match(page, /activeTab === RECONSIDERATION_TAB && \(\s*<ClaimReconsiderationTab claimId=\{claim\.id\} documents=\{claim\.documents\}/);
   });
   it("shows the rejection card, the options, the letter section and the table together by default", () => {
     const out = body(demo());
@@ -657,7 +820,7 @@ describe("mock service", () => {
     assert.deepEqual([data.requests[0].currentStep, data.requests[0].medicalReviewStatus], ["medical_review", "in_review"]);
     assert.equal(data.requests[0].sentAt, null); // not sent to the insurer
     await assert.rejects(svc.advanceReconsideration(id, "medical_review"), /Confirm medical review|medical review/i); // the review is not done
-    data = await svc.confirmMedicalReview(id);
+    data = await svc.confirmMedicalReview(id, DOCTOR);
     assert.equal(data.requests[0].medicalReviewStatus, "approved");
     assert.ok(data.requests[0].approvedBy);
     assert.equal(data.rejection?.medicalReviewStatus, "confirmed"); // the reviewer confirmed the medical cause
@@ -676,10 +839,10 @@ describe("mock service", () => {
     const id = unique();
     await svc.updateCause(id, "eligibility", "hospital");
     await svc.advanceReconsideration(id, "drafted");
-    await svc.confirmMedicalReview(id);
+    await svc.confirmMedicalReview(id, DOCTOR);
     await svc.updateCause(id, "medical_necessity", "hospital"); // now unconfirmed
     await assert.rejects(svc.advanceReconsideration(id, "medical_review"), /medical review/i);
-    await svc.confirmMedicalReview(id);
+    await svc.confirmMedicalReview(id, DOCTOR);
     assert.equal((await svc.advanceReconsideration(id, "medical_review")).requests[0].currentStep, "sent");
   });
   it("refuses an empty letter or no papers on the server, not only on the button", async () => {
@@ -694,9 +857,9 @@ describe("mock service", () => {
     const id = unique();
     await svc.advanceReconsideration(id, "drafted");
     await assert.rejects(svc.advanceReconsideration(id, "drafted"), /already moved on/);
-    await svc.confirmMedicalReview(id);
-    await assert.rejects(svc.confirmMedicalReview(id), /already done/);
-    await assert.rejects(svc.confirmMedicalReview(unique()), /not been sent for medical review/);
+    await svc.confirmMedicalReview(id, DOCTOR);
+    await assert.rejects(svc.confirmMedicalReview(id, DOCTOR), /already done/);
+    await assert.rejects(svc.confirmMedicalReview(unique(), DOCTOR), /not been sent for medical review/);
   });
   it("locks the letter once it has gone to review", async () => {
     const id = unique();

@@ -12,13 +12,18 @@ import ClaimDocumentsCard from "./ClaimDocumentsCard";
 import ClaimHistoryTab from "./ClaimHistoryTab";
 import ClaimQueryTab from "./ClaimQueryTab";
 import ClaimReconsiderationTab from "./ClaimReconsiderationTab";
+import ClaimDischargeTab from "./ClaimDischargeTab";
+import ClaimSettlementTab from "./ClaimSettlementTab";
 import { useClaimDetail } from "./useClaimDetail";
 import type { ClaimDetailService } from "@/services/claimDetail";
 import type { ClaimDetail } from "@/types/claimDetail";
+import type { DeductionContext } from "@/types/claimSettlement";
 
 export const HISTORY_TAB = 1;
 export const QUERY_TAB = 2;
 export const RECONSIDERATION_TAB = 3;
+export const DISCHARGE_TAB = 4;
+export const SETTLEMENT_TAB = 5;
 export const DOCUMENTS_TAB = 6;
 
 /** Tab labels with the counts that belong in them. */
@@ -49,6 +54,7 @@ function PageSkeleton() {
 export default function ClaimDetailPage({ claimId, service }: { claimId: string; service?: ClaimDetailService }) {
   const { claim, state, updating, reload, update } = useClaimDetail(claimId, service);
   const [activeTab, setActiveTab] = useState(0);
+  const [disputedDeduction, setDisputedDeduction] = useState<DeductionContext | null>(null);
 
   return (
     <div className="mx-auto w-full max-w-[80rem] space-y-5 p-4 md:p-5">
@@ -88,9 +94,25 @@ export default function ClaimDetailPage({ claimId, service }: { claimId: string;
             {/* a file attached to a query item is a claim document too, so the claim is reloaded after a change */}
             {activeTab === QUERY_TAB && <ClaimQueryTab claimId={claim.id} onChanged={() => void reload()} />}
             {/* the papers to attach are the claim's own documents; accepting a rejection closes the claim, so it is reloaded */}
-            {activeTab === RECONSIDERATION_TAB && <ClaimReconsiderationTab claimId={claim.id} documents={claim.documents} onChanged={() => void reload()} />}
+            {activeTab === RECONSIDERATION_TAB && (
+              <ClaimReconsiderationTab claimId={claim.id} documents={claim.documents} deduction={disputedDeduction} onChanged={() => void reload()} />
+            )}
+            {/* Dispute opens Reconsideration with that deduction selected; the selection is kept here so it survives tab changes */}
+            {activeTab === SETTLEMENT_TAB && (
+              <ClaimSettlementTab
+                claimId={claim.id}
+                onDispute={(deduction) => {
+                  setDisputedDeduction(deduction);
+                  setActiveTab(RECONSIDERATION_TAB);
+                }}
+                onDisputeCleared={(id) => setDisputedDeduction((current) => (current?.id === id ? null : current))}
+                onChanged={() => void reload()}
+              />
+            )}
+            {/* a paper added to a check is a claim document, so the claim is reloaded after a change */}
+            {activeTab === DISCHARGE_TAB && <ClaimDischargeTab claimId={claim.id} documents={claim.documents} onChanged={() => void reload()} />}
             {activeTab === DOCUMENTS_TAB && <ClaimDocumentsCard documents={claim.documents} limit={Infinity} />}
-            {![0, HISTORY_TAB, QUERY_TAB, RECONSIDERATION_TAB, DOCUMENTS_TAB].includes(activeTab) && (
+            {![0, HISTORY_TAB, QUERY_TAB, RECONSIDERATION_TAB, DISCHARGE_TAB, SETTLEMENT_TAB, DOCUMENTS_TAB].includes(activeTab) && (
               <p className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-card">
                 {claimTabLabels(claim)[activeTab]} is not available in this preview yet.
               </p>

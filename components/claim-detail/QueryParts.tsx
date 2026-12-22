@@ -1,4 +1,3 @@
-import { Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { clockTone, QUERY_TYPE_LABELS, type ClockTone } from "@/lib/claimQuery";
 import { formatDuration, formatReceived, textOrNotSet, timeLeft } from "@/lib/format";
@@ -6,17 +5,12 @@ import type { ClaimQuery } from "@/types/claimQuery";
 
 /** Small "AI" mark beside a card title: the content under it was written or read by the AI and a person checks it. */
 export function AiBadge() {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-primary-tint px-1.5 py-0.5 text-[11px] font-bold text-primary-pressed">
-      <Sparkles className="size-3" aria-hidden="true" />
-      AI
-    </span>
-  );
+  return <span className="inline-flex items-center rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-bold leading-4 text-primary-foreground">AI</span>;
 }
 
-/** Badge for a duration the system worked out by itself. */
+/** Badge for a value the system worked out by itself: an outlined teal pill. */
 export function AutoBadge() {
-  return <span className="rounded bg-info-bg px-1.5 py-0.5 text-[11px] font-bold text-info-text">Auto</span>;
+  return <span className="inline-flex items-center rounded-full border border-primary bg-card px-2.5 py-0.5 text-[11px] font-bold leading-4 text-primary">Auto</span>;
 }
 
 const CLOCK_CLASSES: Record<ClockTone, string> = {
