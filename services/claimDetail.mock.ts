@@ -2,6 +2,7 @@
 // memory only (they are gone on reload). Test ids: "scenario-error" fails to load, "scenario-sparse" has missing values.
 import { buildDemoClaim, buildSparseClaim } from "@/mocks/claimDetail";
 import { NEXT_STATUSES, STATUS_NAMES } from "@/lib/claimStatus";
+import { StatusType } from "@/types/claims";
 import type { ClaimDetail, ClaimDetailUpdate, ClaimDocument } from "@/types/claimDetail";
 import type { ClaimDetailService, ServiceOptions } from "@/services/claimDetail";
 
@@ -35,6 +36,22 @@ function claimFor(id: string): ClaimDetail {
 export function addMockClaimDocument(claimId: string, document: ClaimDocument) {
   const claim = claimFor(claimId);
   if (!claim.documents.some((d) => d.id === document.id)) claim.documents.push(document);
+}
+
+/** Used by the mock Query service when a file attached to a query item is removed or replaced. */
+export function removeMockClaimDocument(claimId: string, documentId: string) {
+  const claim = claimFor(claimId);
+  claim.documents = claim.documents.filter((d) => d.id !== documentId);
+}
+
+/**
+ * Used by the mock Reconsideration service when a rejection is accepted. The status list has no "Closed" value, so the
+ * claim keeps the Denied status and its label says Closed. The real API needs a Closed status.
+ */
+export function closeMockClaimAsRejected(claimId: string) {
+  const claim = claimFor(claimId);
+  claim.statusType = StatusType.DENIED;
+  claim.statusLabel = "Closed (rejected)";
 }
 
 /** Used by the mock Query service: the Query tab count is the number of open queries. */

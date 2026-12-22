@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Check, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AiBadge } from "./QueryParts";
-import { SEND_RULE, checkAdvance, replySteps, type ReplyStepState } from "@/lib/claimQuery";
+import StepProgress from "./StepProgress";
+import { SEND_RULE, checkAdvance, replySteps } from "@/lib/claimQuery";
 import { formatReceived } from "@/lib/format";
 import type { ActionError, Busy } from "./useClaimQueries";
 import type { ClaimQuery } from "@/types/claimQuery";
 
+export const SEND_CONFIRM_TEXT = "The reply goes to the insurer straight away. It cannot be undone, and it cannot be edited afterwards.";
 export const MEDICAL_HELP = "Medical queries go to the medical reviewer first. The reviewer can comment but never change a clinical paper.";
 
 type Props = {
@@ -20,31 +22,9 @@ type Props = {
   onAdvance: (text: string) => Promise<boolean>;
 };
 
-const STEP_CLASSES: Record<ReplyStepState, { dot: string; label: string }> = {
-  completed: { dot: "bg-primary text-primary-foreground", label: "text-foreground" },
-  current: { dot: "border-2 border-primary bg-card text-primary", label: "font-bold text-primary-pressed" },
-  pending: { dot: "border bg-card text-muted-foreground", label: "text-muted-foreground" },
-  skipped: { dot: "border border-dashed bg-neutral-bg text-muted-foreground", label: "text-muted-foreground line-through" },
-};
-
 /** The four steps, driven by the reply's own state. */
 export function ReplyProgress({ query }: { query: Pick<ClaimQuery, "type" | "reply"> }) {
-  const steps = replySteps(query);
-  return (
-    <ol aria-label="Reply progress" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {steps.map((step, index) => (
-        <li key={step.key} aria-current={step.state === "current" ? "step" : undefined} data-state={step.state} className="flex min-w-0 items-center gap-2">
-          <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold", STEP_CLASSES[step.state].dot)}>
-            {step.state === "completed" ? <Check className="size-4" aria-hidden="true" /> : index + 1}
-          </span>
-          <span className="min-w-0">
-            <span className={cn("block break-words text-xs sm:text-sm", STEP_CLASSES[step.state].label)}>{step.label}</span>
-            {step.state === "skipped" && <span className="block text-[11px] text-muted-foreground">Not needed</span>}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
+  return <StepProgress steps={replySteps(query)} ariaLabel="Reply progress" />;
 }
 
 export default function QueryReplyCard({ query, busy = null, error = null, onSave, onAdvance }: Props) {
@@ -58,10 +38,15 @@ export default function QueryReplyCard({ query, busy = null, error = null, onSav
   const dirty = text !== query.reply.draftText;
   const shownError = error && (error.action === "save" || error.action === "advance") ? error.message : null;
 
+  // sending to the insurer cannot be undone, so it asks first; the review steps before it do not
+  const [confirmingSend, setConfirmingSend] = useState(false);
+  const isFinalStep = check.ok === true && check.next === "sent";
+
   const save = async () => setSaved(await onSave(text));
   const advance = async () => {
     const moved = await onAdvance(text);
     if (moved) setSaved(false);
+    setConfirmingSend(false); // on a failure the error is shown on the card and the reply stays as it was
   };
 
   return (
@@ -111,7 +96,7 @@ export default function QueryReplyCard({ query, busy = null, error = null, onSav
           <Button type="button" variant="outline" loading={busy?.action === "save"} disabled={working} onClick={() => void save()}>
             Save draft
           </Button>
-          <Button type="button" loading={busy?.action === "advance"} disabled={!check.ok || working} onClick={() => void advance()}>
+          <Button type="button" loading={busy?.action === "advance"} disabled={!check.ok || working} onClick={() => (isFinalStep ? setConfirmingSend(true) : void advance())}>
             {check.label ?? "Send"}
           </Button>
           <div aria-live="polite" className="min-w-0 text-xs">
@@ -120,6 +105,23 @@ export default function QueryReplyCard({ query, busy = null, error = null, onSav
           </div>
         </div>
       )}
+
+      <Dialog open={confirmingSend} onOpenChange={(open) => !working && setConfirmingSend(open)}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>Send this reply to {query.payerName}?</DialogTitle>
+            <DialogDescription>{SEND_CONFIRM_TEXT}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={working} onClick={() => setConfirmingSend(false)}>
+              Cancel
+            </Button>
+            <Button type="button" loading={busy?.action === "advance"} disabled={working} onClick={() => void advance()}>
+              Send to insurer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {shownError && (
         <p role="alert" className="mt-2 flex items-start gap-1.5 break-words text-xs text-critical-text">

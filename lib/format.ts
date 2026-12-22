@@ -49,6 +49,12 @@ export function formatINR(value: unknown): string {
   return `${amount < 0 ? "-" : ""}₹${grouped}${fraction === "00" ? "" : `.${fraction}`}`;
 }
 
+/** "Rs 2,96,400" (Indian grouping, as the rejection card shows it), or "Not set". */
+export function formatRs(value: unknown): string {
+  const text = formatINR(value);
+  return text === NOT_SET ? text : text.replace("₹", "Rs ");
+}
+
 /** "04 Dec 2026, 10:15" (24-hour time), or "Not set". */
 export function formatReceived(value: unknown): string {
   const date = toDate(value);

@@ -11,12 +11,14 @@ import ClaimStatusCard from "./ClaimStatusCard";
 import ClaimDocumentsCard from "./ClaimDocumentsCard";
 import ClaimHistoryTab from "./ClaimHistoryTab";
 import ClaimQueryTab from "./ClaimQueryTab";
+import ClaimReconsiderationTab from "./ClaimReconsiderationTab";
 import { useClaimDetail } from "./useClaimDetail";
 import type { ClaimDetailService } from "@/services/claimDetail";
 import type { ClaimDetail } from "@/types/claimDetail";
 
 export const HISTORY_TAB = 1;
 export const QUERY_TAB = 2;
+export const RECONSIDERATION_TAB = 3;
 export const DOCUMENTS_TAB = 6;
 
 /** Tab labels with the counts that belong in them. */
@@ -85,8 +87,10 @@ export default function ClaimDetailPage({ claimId, service }: { claimId: string;
             {activeTab === HISTORY_TAB && <ClaimHistoryTab claimId={claim.id} />}
             {/* a file attached to a query item is a claim document too, so the claim is reloaded after a change */}
             {activeTab === QUERY_TAB && <ClaimQueryTab claimId={claim.id} onChanged={() => void reload()} />}
+            {/* the papers to attach are the claim's own documents; accepting a rejection closes the claim, so it is reloaded */}
+            {activeTab === RECONSIDERATION_TAB && <ClaimReconsiderationTab claimId={claim.id} documents={claim.documents} onChanged={() => void reload()} />}
             {activeTab === DOCUMENTS_TAB && <ClaimDocumentsCard documents={claim.documents} limit={Infinity} />}
-            {![0, HISTORY_TAB, QUERY_TAB, DOCUMENTS_TAB].includes(activeTab) && (
+            {![0, HISTORY_TAB, QUERY_TAB, RECONSIDERATION_TAB, DOCUMENTS_TAB].includes(activeTab) && (
               <p className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-card">
                 {claimTabLabels(claim)[activeTab]} is not available in this preview yet.
               </p>
