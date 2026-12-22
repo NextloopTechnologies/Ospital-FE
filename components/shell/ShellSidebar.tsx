@@ -2,10 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import {
+  ChevronDown,
   FileText,
   LayoutDashboard,
   MessageSquare,
+  Stethoscope,
   UserCog,
   Users,
   Wallet,
@@ -22,6 +25,7 @@ import type { CurrentUser } from "./useCurrentUser";
 const NAV_ICONS: Record<string, LucideIcon> = {
   "/": LayoutDashboard,
   "/claims": FileText,
+  "/opd": Stethoscope,
   "/patients": Users,
   "/settlements": Wallet,
   "/manager-chat": MessageSquare,
@@ -65,33 +69,19 @@ export function ShellSidebar({ menu, pathname, unreadChats, user, mobileOpen, on
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3">
-          {menu.map((item) => {
-            const active = isNavActive(item.path, pathname);
-            const Icon = NAV_ICONS[item.path ?? ""] ?? FileText;
-            const badge = item.path === "/manager-chat" && !active ? unreadChats : 0;
-            return (
-              <Link
+          {menu.map((item) =>
+            item.children?.length ? (
+              <NavGroup key={item.label} item={item} pathname={pathname} onNavigate={onClose} />
+            ) : (
+              <NavLink
                 key={item.label}
-                href={item.path ?? "#"}
-                aria-current={active ? "page" : undefined}
-                onClick={onClose}
-                className={clsx(
-                  "flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold",
-                  active
-                    ? "bg-primary text-white"
-                    : "text-gray-700 hover:bg-gray-100"
-                )}
-              >
-                <Icon className="size-4 shrink-0" aria-hidden />
-                <span>{item.label}</span>
-                {badge > 0 && (
-                  <span className="ml-auto rounded-full bg-primary px-1.5 text-[11px] text-white">
-                    {badge}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
+                item={item}
+                active={isNavActive(item.path, pathname)}
+                badge={item.path === "/manager-chat" && !isNavActive(item.path, pathname) ? unreadChats : 0}
+                onNavigate={onClose}
+              />
+            )
+          )}
         </nav>
 
         <div className="border-t p-2">
@@ -99,5 +89,61 @@ export function ShellSidebar({ menu, pathname, unreadChats, user, mobileOpen, on
         </div>
       </aside>
     </>
+  );
+}
+
+const itemClasses = (active: boolean) =>
+  clsx(
+    "flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold",
+    active ? "bg-primary text-white" : "text-gray-700 hover:bg-gray-100"
+  );
+
+function NavLink({ item, active, badge, onNavigate }: { item: ShellNavItem; active: boolean; badge: number; onNavigate: () => void }) {
+  const Icon = NAV_ICONS[item.path ?? ""] ?? FileText;
+  return (
+    <Link href={item.path ?? "#"} aria-current={active ? "page" : undefined} onClick={onNavigate} className={itemClasses(active)}>
+      <Icon className="size-4 shrink-0" aria-hidden />
+      <span>{item.label}</span>
+      {badge > 0 && <span className="ml-auto rounded-full bg-primary px-1.5 text-[11px] text-white">{badge}</span>}
+    </Link>
+  );
+}
+
+// An entry with sub-pages (OPD): opens and closes, and starts open while one of its pages is showing.
+function NavGroup({ item, pathname, onNavigate }: { item: ShellNavItem; pathname: string; onNavigate: () => void }) {
+  const active = isNavActive(item.path, pathname);
+  const [open, setOpen] = useState(active);
+  const Icon = NAV_ICONS[item.path ?? ""] ?? FileText;
+  const listId = `nav-${item.label?.toLowerCase().replace(/\W+/g, "-")}`;
+  return (
+    <div>
+      <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((o) => !o)} className={itemClasses(active)}>
+        <Icon className="size-4 shrink-0" aria-hidden />
+        <span>{item.label}</span>
+        <ChevronDown className={clsx("ml-auto size-4 transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      {open && (
+        <ul id={listId} className="mt-1 space-y-0.5 ml-6">
+          {item.children!.map((child) => {
+            const childActive = isNavActive(child.path, pathname);
+            return (
+              <li key={child.label}>
+                <Link
+                  href={child.path ?? "#"}
+                  aria-current={childActive ? "page" : undefined}
+                  onClick={onNavigate}
+                  className={clsx(
+                    "block rounded-md py-1.5 pr-3 pl-4 text-xs",
+                    childActive ? "border-l-2 border-primary bg-accent font-semibold text-primary" : "text-gray-700 hover:bg-gray-100"
+                  )}
+                >
+                  {child.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }

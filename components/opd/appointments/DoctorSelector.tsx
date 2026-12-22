@@ -1,0 +1,102 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { OutlinedSelect } from "@/components/ui/outlined-select";
+import { defaultDoctorId, doctorsIn, sessionTimeLine, specialisationsOf } from "@/lib/appointments";
+import { cn } from "@/lib/utils";
+import type { Doctor } from "@/types/appointments";
+
+const ALL = "all";
+
+/**
+ * Find a doctor: pick the doctor whose day is shown below, from the dropdown or one card per doctor, narrowed by
+ * specialisation. The page keeps the selection and filter so the slots below always belong to a doctor shown here.
+ */
+export default function DoctorSelector({
+  doctors,
+  specialisation,
+  selectedId,
+  onSelect,
+  onSpecialisationChange,
+  onClear,
+}: {
+  doctors: Doctor[];
+  /** Empty for all specialisations. */
+  specialisation: string;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onSpecialisationChange: (specialisation: string) => void;
+  onClear: () => void;
+}) {
+  const shown = doctorsIn(doctors, specialisation);
+  const selected = shown.find((d) => d.id === selectedId) ?? null;
+  const filtered = specialisation !== "" || selectedId !== defaultDoctorId(doctors);
+
+  return (
+    <Card role="region" aria-labelledby="find-doctor-title" className="gap-0 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 id="find-doctor-title" className="text-xs text-muted-foreground">
+          Find a doctor
+        </h3>
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          {shown.length} of {doctors.length} doctors shown
+        </p>
+      </div>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center">
+        <OutlinedSelect
+          id="find-doctor"
+          label="Select doctor"
+          value={selected?.id ?? ""}
+          onChange={onSelect}
+          options={shown.map((d) => ({ value: d.id, label: `${d.name} · ${d.department}` }))}
+          placeholder="No doctor matches"
+        />
+        <OutlinedSelect
+          id="find-specialisation"
+          label="Specialisation"
+          value={specialisation || ALL}
+          onChange={(value) => onSpecialisationChange(value === ALL ? "" : value)}
+          options={[{ value: ALL, label: "All specialisations" }, ...specialisationsOf(doctors).map((s) => ({ value: s, label: s }))]}
+        />
+        <Button variant="outline" onClick={onClear} disabled={!filtered} className="sm:col-span-2 sm:justify-self-start md:col-span-1">
+          Clear filters
+        </Button>
+      </div>
+
+      {shown.length > 0 && (
+        <div role="group" aria-label="Doctors" className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2 xl:grid-cols-4">
+          {shown.map((doctor) => {
+            const isSelected = doctor.id === selected?.id;
+            const moved = doctor.session?.moved;
+            return (
+              <button
+                key={doctor.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onSelect(doctor.id)}
+                className={cn(
+                  "focus-ring flex min-w-0 flex-col gap-0.5 rounded-xl border bg-card px-4 py-3 text-left outline-none transition-colors",
+                  isSelected ? "border-2 border-primary bg-accent" : "hover:border-primary/50",
+                )}
+              >
+                <span className="text-sm font-semibold text-foreground">{doctor.name}</span>
+                <span className="text-xs text-muted-foreground">{doctor.department}</span>
+                <span className={cn("text-xs font-semibold", doctor.session ? "text-foreground" : "text-warning-text")}>
+                  {sessionTimeLine(doctor.session)}
+                </span>
+                {moved && (
+                  <span className="text-xs text-warning-text">
+                    Moved from {moved.fromStart}–{moved.fromEnd} · {moved.reason.toLowerCase()}
+                  </span>
+                )}
+                <span className="line-clamp-2 text-xs text-muted-foreground">Treats {doctor.treats.join(", ")}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
