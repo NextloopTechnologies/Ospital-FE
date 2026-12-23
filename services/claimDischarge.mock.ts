@@ -77,6 +77,7 @@ export const mockClaimDischargeService: ClaimDischargeService = {
       stage: "DISCHARGE",
       documentType: def.documentType,
       date: new Date().toISOString(),
+      size: file.size,
       url: typeof URL !== "undefined" && typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : null,
     });
     check.document = { id, fileName: file.name };

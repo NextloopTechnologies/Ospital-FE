@@ -352,9 +352,9 @@ describe("action bar", () => {
 });
 
 describe("the tab", () => {
-  it("shows the help line and a loading state first", () => {
+  it("shows only the loading state first", () => {
     const out = render(h(ClaimSettlementTab, { claimId: "c1" }));
-    assert.ok(out.includes("Settlement: the insurer&#x27;s payment, what was deducted and why."));
+    assert.ok(!out.includes("what was deducted and why"));
     assert.match(out, /role="status"[^>]*aria-label="Loading the settlement"/);
   });
   it("is the sixth tab, labelled Settlement, and is shown by the page (source)", () => {
@@ -364,8 +364,8 @@ describe("the tab", () => {
   });
   it("has the error state and the cards in order (source)", () => {
     const tab = read("components/claim-detail/ClaimSettlementTab.tsx");
-    assert.match(tab, /We could not load the settlement\./);
-    assert.match(tab, /Try again/);
+    assert.match(tab, /<TabErrorState/);
+    assert.match(tab, /tabName="Settlement" onRetry=\{s\.reload\}/);
     assert.match(tab, /<SettlementSummaryCard[\s\S]*<SettlementPaymentsCard[\s\S]*<SettlementDeductionsCard[\s\S]*<WhereTimeWentCard[\s\S]*<FeeCard[\s\S]*<SettlementActionBar/);
     assert.match(tab, /const now = useNow\(\)/);
   });

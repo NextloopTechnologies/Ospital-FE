@@ -1,34 +1,29 @@
 "use client";
 
-import { AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useRef } from "react";
 import SettlementSummaryCard from "./SettlementSummaryCard";
 import SettlementPaymentsCard from "./SettlementPaymentsCard";
 import SettlementDeductionsCard from "./SettlementDeductionsCard";
 import { FeeCard, WhereTimeWentCard } from "./SettlementTimeFeeCards";
 import SettlementActionBar from "./SettlementActionBar";
+import EmptyState from "./EmptyState";
+import TabLoadingState from "./TabLoadingState";
+import TabErrorState from "./TabErrorState";
 import { useSettlement } from "./useSettlement";
 import { useNow } from "./useNow";
-import { SETTLEMENT_HELP } from "@/lib/settlement";
+import type { PaymentAdviceState } from "./usePaymentAdvice";
+import { NO_PAYMENT_TEXT, NO_PAYMENT_TITLE, SETTLEMENT_HELP } from "@/lib/settlement";
+import { DOCUMENTS_ACCEPT } from "@/lib/documents";
 import type { ClaimSettlementService } from "@/services/claimSettlement";
 import type { Deduction, DeductionContext } from "@/types/claimSettlement";
-
-function SettlementSkeleton() {
-  return (
-    <div role="status" aria-label="Loading the settlement" className="space-y-5">
-      <div className="h-24 animate-pulse rounded-xl bg-muted" />
-      <div className="h-44 animate-pulse rounded-xl bg-muted" />
-      <div className="h-80 animate-pulse rounded-xl bg-muted" />
-      <div className="h-40 animate-pulse rounded-xl bg-muted" />
-    </div>
-  );
-}
 
 export const toContext = (deduction: Deduction): DeductionContext => ({ id: deduction.id, reason: deduction.reason, amount: deduction.amount });
 
 type Props = {
   claimId: string;
   service?: ClaimSettlementService;
+  /** the payment advice upload, held by the page */
+  advice?: PaymentAdviceState;
   /** a deduction was disputed: the page opens Reconsideration with it selected */
   onDispute?: (deduction: DeductionContext) => void;
   /** a dispute was taken back: the page clears the selection */
@@ -37,9 +32,20 @@ type Props = {
   onChanged?: () => void;
 };
 
-export default function ClaimSettlementTab({ claimId, service, onDispute, onDisputeCleared, onChanged }: Props) {
+export default function ClaimSettlementTab({ claimId, service, advice, onDispute, onDisputeCleared, onChanged }: Props) {
   const s = useSettlement(claimId, { service, onChanged });
   const now = useNow();
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  // an advice recorded while this tab is open: read the settlement again
+  const version = advice?.version ?? 0;
+  const seenVersion = useRef(version);
+  const { reload } = s;
+  useEffect(() => {
+    if (seenVersion.current === version) return;
+    seenVersion.current = version;
+    reload();
+  }, [version, reload]);
 
   const dispute = async (deduction: Deduction) => {
     const done = await s.dispute(deduction.id);
@@ -55,23 +61,42 @@ export default function ClaimSettlementTab({ claimId, service, onDispute, onDisp
 
   return (
     <div className="space-y-5">
-      <p className="text-sm text-muted-foreground">{SETTLEMENT_HELP}</p>
+      {s.status === "loading" && <TabLoadingState label="Loading the settlement" />}
 
-      {s.status === "loading" && <SettlementSkeleton />}
+      {s.status === "error" && <TabErrorState tabName="Settlement" onRetry={s.reload} />}
 
-      {s.status === "error" && (
-        <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-critical bg-critical-bg p-8 text-center">
-          <AlertCircle className="size-6 text-critical-text" aria-hidden="true" />
-          <p className="text-sm font-semibold text-critical-text">We could not load the settlement.</p>
-          <p className="text-xs text-critical-text">Check your connection and try again.</p>
-          <Button variant="outline" onClick={s.reload}>
-            Try again
-          </Button>
-        </div>
+      {s.status === "ready" && s.data && s.data.payments.length === 0 && (
+        <EmptyState
+          title={NO_PAYMENT_TITLE}
+          description={NO_PAYMENT_TEXT}
+          actionLabel="Upload payment advice"
+          actionLoading={advice?.uploading}
+          onAction={() => fileInput.current?.click()}
+        >
+          <input
+            ref={fileInput}
+            type="file"
+            accept={DOCUMENTS_ACCEPT}
+            aria-label="Payment advice file"
+            className="sr-only"
+            tabIndex={-1}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = ""; // the same file can be chosen again after a failure
+              if (file) void advice?.upload(file);
+            }}
+          />
+          {advice?.error && (
+            <p role="alert" className="mt-3 break-words text-sm text-critical-text">
+              {advice.error}
+            </p>
+          )}
+        </EmptyState>
       )}
 
-      {s.status === "ready" && s.data && (
+      {s.status === "ready" && s.data && s.data.payments.length > 0 && (
         <>
+          <p className="text-sm text-muted-foreground">{SETTLEMENT_HELP}</p>
           <SettlementSummaryCard data={s.data} />
           <SettlementPaymentsCard payments={s.data.payments} />
           <SettlementDeductionsCard

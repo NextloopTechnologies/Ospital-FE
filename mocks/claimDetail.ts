@@ -3,18 +3,18 @@ import { StatusType } from "@/types/claims";
 import type { ClaimDetail, ClaimDocument } from "@/types/claimDetail";
 
 export const MOCK_DOCUMENTS: ClaimDocument[] = [
-  { id: "d1", fileName: "pre-auth-form.pdf", stage: "PRE_AUTH", documentType: "ICP", date: "2026-11-28" },
-  { id: "d2", fileName: "clinic-paper.jpg", stage: "PRE_AUTH", documentType: "Clinic paper", date: "2026-11-28" },
-  { id: "d3", fileName: "blood-report.pdf", stage: "PRE_AUTH", documentType: "Current investigation", date: "2026-11-28" },
-  { id: "d4", fileName: "enhancement-request.docx", stage: "ENHANCEMENT", documentType: null, date: "2026-12-03" },
-  { id: "d5", fileName: "tpa-query-letter.pdf", stage: "QUERY", documentType: "Other", date: "2026-12-04" },
-  { id: "d6", fileName: "past-history-summary.pdf", stage: "PRE_AUTH", documentType: "Past investigation", date: "2026-11-27" },
-  { id: "d7", fileName: "patient-id-proof.jpg", stage: "PRE_AUTH", documentType: "Other", date: "2026-11-27" },
-  { id: "d8", fileName: "admission-note.pdf", stage: "PRE_AUTH", documentType: "Clinic paper", date: "2026-11-27" },
-  { id: "d9", fileName: "chest-xray.jpg", stage: "PRE_AUTH", documentType: "Current investigation", date: "2026-11-26" },
-  { id: "d10", fileName: "ecg-report.pdf", stage: "PRE_AUTH", documentType: "Current investigation", date: "2026-11-26" },
-  { id: "d11", fileName: "consent-form.pdf", stage: "PRE_AUTH", documentType: "Other", date: "2026-11-26" },
-  { id: "d12", fileName: "insurance-card.jpg", stage: "PRE_AUTH", documentType: "Other", date: "2026-11-25" },
+  { id: "d1", fileName: "pre-auth-form.pdf", stage: "PRE_AUTH", documentType: "ICP", date: "2026-11-28", uploadedBy: "City Care Hospital", size: 420 * 1024 },
+  { id: "d2", fileName: "clinic-paper.jpg", stage: "PRE_AUTH", documentType: "Clinic paper", date: "2026-11-28", uploadedBy: "City Care Hospital", size: 1800 * 1024 },
+  { id: "d3", fileName: "blood-report.pdf", stage: "PRE_AUTH", documentType: "Current investigation", date: "2026-11-28", uploadedBy: "City Care Hospital", size: 310 * 1024 },
+  { id: "d4", fileName: "enhancement-request.docx", stage: "ENHANCEMENT", documentType: null, date: "2026-12-03", uploadedBy: "Asha Verma", size: 58 * 1024 },
+  { id: "d5", fileName: "tpa-query-letter.pdf", stage: "QUERY", documentType: "Other", date: "2026-12-04", uploadedBy: "Rahul Nair", size: 140 * 1024 },
+  { id: "d6", fileName: "past-history-summary.pdf", stage: "PRE_AUTH", documentType: "Past investigation", date: "2026-11-27", uploadedBy: "City Care Hospital", size: 220 * 1024 },
+  { id: "d7", fileName: "patient-id-proof.jpg", stage: "PRE_AUTH", documentType: "Other", date: "2026-11-27", uploadedBy: "City Care Hospital", size: 900 * 1024 },
+  { id: "d8", fileName: "admission-note.pdf", stage: "PRE_AUTH", documentType: "Clinic paper", date: "2026-11-27", uploadedBy: "City Care Hospital", size: 180 * 1024 },
+  { id: "d9", fileName: "revised-estimate.xlsx", stage: "ENHANCEMENT", documentType: "Other", date: "2026-11-26", uploadedBy: "Asha Verma", size: 42 * 1024 },
+  { id: "d10", fileName: "ecg-report.pdf", stage: "ENHANCEMENT", documentType: "Current investigation", date: "2026-11-26", uploadedBy: "Asha Verma", size: 260 * 1024 },
+  { id: "d11", fileName: "consent-form.pdf", stage: "QUERY", documentType: "Other", date: "2026-11-26", uploadedBy: "Rahul Nair", size: 120 * 1024 },
+  { id: "d12", fileName: "insurance-card.jpg", stage: "DISCHARGE", documentType: "Other", date: "2026-11-25", uploadedBy: "City Care Hospital", size: 750 * 1024 },
 ];
 
 /** A claim in the enhancement stage with an open query. `now` makes the decision time limit 24 minutes away. */

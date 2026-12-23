@@ -1,11 +1,12 @@
 "use client";
 
-import { AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import DischargeProgressCard from "./DischargeProgressCard";
 import DischargeChecksCard from "./DischargeChecksCard";
 import FinalBillCard from "./FinalBillCard";
 import DischargeActionBar from "./DischargeActionBar";
+import EmptyState from "./EmptyState";
+import TabLoadingState from "./TabLoadingState";
+import TabErrorState from "./TabErrorState";
 import { useDischarge } from "./useDischarge";
 import { useSessionActor } from "./useSessionActor";
 import { useNow } from "./useNow";
@@ -13,17 +14,6 @@ import { DISCHARGE_HELP, NO_DISCHARGE_MESSAGE } from "@/lib/discharge";
 import type { ClaimDocument } from "@/types/claimDetail";
 import type { DischargeActor } from "@/types/claimDischarge";
 import type { ClaimDischargeService } from "@/services/claimDischarge";
-
-function DischargeSkeleton() {
-  return (
-    <div role="status" aria-label="Loading the discharge" className="space-y-5">
-      <div className="h-40 animate-pulse rounded-xl bg-muted" />
-      <div className="h-72 animate-pulse rounded-xl bg-muted" />
-      <div className="h-80 animate-pulse rounded-xl bg-muted" />
-      <div className="h-20 animate-pulse rounded-xl bg-muted" />
-    </div>
-  );
-}
 
 type Props = {
   claimId: string;
@@ -44,23 +34,14 @@ export default function ClaimDischargeTab({ claimId, documents, service, actor, 
 
   return (
     <div className="space-y-5">
-      <p className="text-sm text-muted-foreground">{DISCHARGE_HELP}</p>
+      {d.status === "ready" && d.data && <p className="text-sm text-muted-foreground">{DISCHARGE_HELP}</p>}
 
-      {d.status === "loading" && <DischargeSkeleton />}
+      {d.status === "loading" && <TabLoadingState label="Loading the discharge" />}
 
-      {d.status === "error" && (
-        <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-critical bg-critical-bg p-8 text-center">
-          <AlertCircle className="size-6 text-critical-text" aria-hidden="true" />
-          <p className="text-sm font-semibold text-critical-text">We could not load the discharge.</p>
-          <p className="text-xs text-critical-text">Check your connection and try again.</p>
-          <Button variant="outline" onClick={d.reload}>
-            Try again
-          </Button>
-        </div>
-      )}
+      {d.status === "error" && <TabErrorState tabName="Discharge" onRetry={d.reload} />}
 
       {d.status === "ready" && d.data === null && (
-        <p className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-card">{NO_DISCHARGE_MESSAGE}</p>
+        <EmptyState title={NO_DISCHARGE_MESSAGE} description="The checks, final bill and approval steps appear here once discharge starts." />
       )}
 
       {d.status === "ready" && d.data && (

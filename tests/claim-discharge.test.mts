@@ -423,9 +423,9 @@ describe("action bar", () => {
 });
 
 describe("the tab", () => {
-  it("shows the help line and a loading state first", () => {
+  it("shows only the loading state first", () => {
     const out = render(h(ClaimDischargeTab, { claimId: "c1", documents: MOCK_DOCUMENTS, actor: null }));
-    assert.match(out, /Discharge: send the final papers and bill for the insurer&#x27;s final approval\./);
+    assert.doesNotMatch(out, /Discharge: send the final papers/);
     assert.match(out, /role="status"[^>]*aria-label="Loading the discharge"/);
   });
   it("is the fifth tab, labelled Discharge, and is shown by the page (source)", () => {
@@ -435,8 +435,8 @@ describe("the tab", () => {
   });
   it("has the error, empty and loading states, and the four cards in order (source)", () => {
     const tab = read("components/claim-detail/ClaimDischargeTab.tsx");
-    assert.match(tab, /We could not load the discharge\./);
-    assert.match(tab, /Try again/);
+    assert.match(tab, /<TabErrorState/);
+    assert.match(tab, /tabName="Discharge" onRetry=\{d\.reload\}/);
     assert.match(tab, /d\.data === null/);
     assert.match(tab, /NO_DISCHARGE_MESSAGE/);
     assert.match(tab, /<DischargeProgressCard[\s\S]*<DischargeChecksCard[\s\S]*<FinalBillCard[\s\S]*<DischargeActionBar/);

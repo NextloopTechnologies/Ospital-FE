@@ -1,33 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowDown, Loader2 } from "lucide-react";
+import { ArrowDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import ImagePreview from "@/components/ImagePreview";
 import { Button } from "@/components/ui/button";
 import { FeedList } from "./ClaimFeedItems";
 import CommentComposer from "./CommentComposer";
+import EmptyState from "./EmptyState";
+import TabLoadingState from "./TabLoadingState";
+import TabErrorState from "./TabErrorState";
 import { useClaimFeed } from "./useClaimFeed";
 import { anchoredScrollTop, buildFeedRows, isNearBottom, needsMoreToFill, shouldLoadOlder } from "@/lib/feed";
 import { fileOpenMode } from "@/lib/filePreview";
+import { cn } from "@/lib/utils";
 import type { ClaimFeedService } from "@/services/claimFeed";
 import type { FeedAttachment } from "@/types/claimFeed";
 
 export const EMPTY_FEED_MESSAGE = "No comments yet";
-
-function FeedSkeleton() {
-  return (
-    <div role="status" aria-label="Loading comments" className="space-y-4 p-4 md:p-5">
-      <div className="mx-auto h-8 w-full animate-pulse rounded-md bg-muted" />
-      <div className="flex gap-2">
-        <div className="size-8 shrink-0 animate-pulse rounded-full bg-muted" />
-        <div className="h-12 w-3/5 animate-pulse rounded-2xl bg-muted" />
-      </div>
-      <div className="ml-auto h-10 w-2/5 animate-pulse rounded-2xl bg-muted" />
-      <div className="mx-auto h-8 w-full animate-pulse rounded-md bg-muted" />
-    </div>
-  );
-}
 
 export default function ClaimHistoryTab({ claimId, service }: { claimId: string; service?: ClaimFeedService }) {
   const feed = useClaimFeed(claimId, service);
@@ -95,21 +85,14 @@ export default function ClaimHistoryTab({ claimId, service }: { claimId: string;
   };
 
   return (
-    <section aria-label="Comments and history" className="relative flex h-[min(70vh,44rem)] min-h-[24rem] flex-col overflow-hidden rounded-xl border bg-card shadow-card">
+    <>
+    {status === "loading" && <TabLoadingState label="Loading comments" />}
+    {status === "error" && <TabErrorState tabName="Comments and history" onRetry={feed.reload} />}
+    <section
+      aria-label="Comments and history"
+      className={cn("relative flex h-[min(70vh,44rem)] min-h-[24rem] flex-col overflow-hidden rounded-xl border bg-card shadow-card", status !== "ready" && "hidden")}
+    >
       <div ref={scroller} onScroll={onScroll} tabIndex={0} aria-label="Comments and history feed" className="focus-ring min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 outline-none md:p-5">
-        {status === "loading" && <FeedSkeleton />}
-
-        {status === "error" && (
-          <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-critical bg-critical-bg p-8 text-center">
-            <AlertCircle className="size-6 text-critical-text" aria-hidden="true" />
-            <p className="text-sm font-semibold text-critical-text">We could not load the comments.</p>
-            <p className="text-xs text-critical-text">Check your connection and try again.</p>
-            <Button variant="outline" onClick={feed.reload}>
-              Try again
-            </Button>
-          </div>
-        )}
-
         {status === "ready" && (
           <>
             {olderStatus === "loading" && (
@@ -128,7 +111,7 @@ export default function ClaimHistoryTab({ claimId, service }: { claimId: string;
             )}
 
             {rows.length === 0 ? (
-              <p className="py-16 text-center text-sm text-muted-foreground">{EMPTY_FEED_MESSAGE}</p>
+              <EmptyState title={EMPTY_FEED_MESSAGE} description="Comments and claim updates appear here." className="border-0 shadow-none" />
             ) : (
               <FeedList rows={rows} onOpenAttachment={openAttachment} />
             )}
@@ -147,5 +130,6 @@ export default function ClaimHistoryTab({ claimId, service }: { claimId: string;
 
       <ImagePreview open={!!preview} onClose={() => setPreview(null)} file={preview?.url} documentName={preview?.name} />
     </section>
+    </>
   );
 }

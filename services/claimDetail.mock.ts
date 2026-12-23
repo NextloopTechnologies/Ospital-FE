@@ -38,6 +38,11 @@ export function addMockClaimDocument(claimId: string, document: ClaimDocument) {
   if (!claim.documents.some((d) => d.id === document.id)) claim.documents.push(document);
 }
 
+/** The claim's documents, for the mock Documents service: there is one list, this one. */
+export function listMockClaimDocuments(claimId: string): ClaimDocument[] {
+  return claimFor(claimId).documents;
+}
+
 /** Used by the mock Query service when a file attached to a query item is removed or replaced. */
 export function removeMockClaimDocument(claimId: string, documentId: string) {
   const claim = claimFor(claimId);

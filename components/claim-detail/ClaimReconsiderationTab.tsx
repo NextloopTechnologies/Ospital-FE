@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import RejectionCard from "./RejectionCard";
 import ReconsiderationOptions, { type OptionKey } from "./ReconsiderationOptions";
 import ReconsiderationLetterCard from "./ReconsiderationLetterCard";
 import AcceptRejectionCard from "./AcceptRejectionCard";
 import WriteOffCard from "./WriteOffCard";
 import ReviewRequestsTable from "./ReviewRequestsTable";
+import EmptyState from "./EmptyState";
+import TabLoadingState from "./TabLoadingState";
+import TabErrorState from "./TabErrorState";
 import { useReconsideration } from "./useReconsideration";
 import { useNow } from "./useNow";
 import { useSessionActor } from "./useSessionActor";
@@ -18,17 +19,6 @@ import { formatRs } from "@/lib/format";
 import type { DeductionContext } from "@/types/claimSettlement";
 import type { ReconsiderationData, ReviewActor } from "@/types/claimReconsideration";
 import type { ClaimReconsiderationService } from "@/services/claimReconsideration";
-
-function ReconsiderationSkeleton() {
-  return (
-    <div role="status" aria-label="Loading the rejection" className="space-y-5">
-      <div className="h-64 animate-pulse rounded-xl bg-muted" />
-      <div className="h-28 animate-pulse rounded-xl bg-muted" />
-      <div className="h-80 animate-pulse rounded-xl bg-muted" />
-      <div className="h-40 animate-pulse rounded-xl bg-muted" />
-    </div>
-  );
-}
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
 
@@ -147,7 +137,7 @@ export default function ClaimReconsiderationTab({ claimId, documents, service, o
 
   return (
     <div className="space-y-5">
-      <p className="text-sm text-muted-foreground">{RECONSIDERATION_HELP}</p>
+      {r.status === "ready" && r.data?.rejection && <p className="text-sm text-muted-foreground">{RECONSIDERATION_HELP}</p>}
 
       {deduction && (
         <div data-slot="disputed-deduction" data-deduction-id={deduction.id} className="rounded-xl border border-warning bg-warning-bg p-4 text-sm text-warning-text">
@@ -158,21 +148,12 @@ export default function ClaimReconsiderationTab({ claimId, documents, service, o
         </div>
       )}
 
-      {r.status === "loading" && <ReconsiderationSkeleton />}
+      {r.status === "loading" && <TabLoadingState label="Loading the rejection" />}
 
-      {r.status === "error" && (
-        <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-critical bg-critical-bg p-8 text-center">
-          <AlertCircle className="size-6 text-critical-text" aria-hidden="true" />
-          <p className="text-sm font-semibold text-critical-text">We could not load the rejection.</p>
-          <p className="text-xs text-critical-text">Check your connection and try again.</p>
-          <Button variant="outline" onClick={r.reload}>
-            Try again
-          </Button>
-        </div>
-      )}
+      {r.status === "error" && <TabErrorState tabName="Reconsideration" onRetry={r.reload} />}
 
       {r.status === "ready" && r.data && r.data.rejection === null && (
-        <p className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-card">{NO_REJECTION_MESSAGE}</p>
+        <EmptyState title={NO_REJECTION_MESSAGE} description="If the insurer rejects this claim, the reason and your options to respond appear here." />
       )}
 
       {r.status === "ready" && r.data && r.data.rejection && <ReconsiderationBody data={r.data} documents={documents} now={now} r={r} actor={who} />}

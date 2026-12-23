@@ -61,6 +61,7 @@ function storeFile(claimId: string, item: QueryItem, file: File) {
     stage: "QUERY",
     documentType: item.name,
     date: new Date().toISOString(),
+    size: file.size,
     url: typeof URL !== "undefined" && typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : null,
   });
   item.attachment = { fileName: file.name, documentId };

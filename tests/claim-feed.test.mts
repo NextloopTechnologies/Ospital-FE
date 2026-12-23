@@ -544,7 +544,7 @@ describe("tab states", () => {
   it("has the empty, error, and older-items messages (source)", () => {
     const src = read("components/claim-detail/ClaimHistoryTab.tsx");
     assert.equal(EMPTY_FEED_MESSAGE, "No comments yet");
-    assert.match(src, /We could not load the comments\./);
+    assert.match(src, /<TabErrorState tabName="Comments and history" onRetry=\{feed\.reload\} \/>/);
     assert.match(src, /Loading earlier comments\.\.\./);
     assert.match(src, /Earlier comments could not be loaded\./);
   });

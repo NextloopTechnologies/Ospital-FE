@@ -8,6 +8,11 @@ export const SETTLEMENT_HELP = "Settlement: the insurer's payment, what was dedu
 export const PAYMENT_NOTE = "Matched by the insurer's reference, then by amount and date.";
 export const PAYMENT_FOOTER = "One payment can cover many claims. This claim's share is shown.";
 export const NO_PAYMENT_MESSAGE = "No payment received yet";
+export const NO_PAYMENT_TITLE = "No payment yet";
+export const NO_PAYMENT_TEXT = "When the insurer pays, upload the payment advice. The money is matched to this claim and every deduction is listed.";
+/** how an uploaded payment advice is filed among the claim's documents */
+export const PAYMENT_ADVICE_STAGE = "DISCHARGE" as const;
+export const PAYMENT_ADVICE_TYPE = "Payment advice";
 export const NO_DEDUCTIONS_MESSAGE = "No deductions on this claim";
 export const DEDUCTION_NOTE = "Give each one a cause and say who could have prevented it within 2 working days.";
 export const TIME_NOTE = "The two are never added together, so the insurer's delay is not blamed on the hospital.";
