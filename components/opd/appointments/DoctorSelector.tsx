@@ -2,12 +2,10 @@
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { OutlinedSelect } from "@/components/ui/outlined-select";
 import { defaultDoctorId, doctorsIn, sessionTimeLine, specialisationsOf } from "@/lib/appointments";
 import { cn } from "@/lib/utils";
 import type { Doctor } from "@/types/appointments";
-
-const ALL = "all";
+import { LABEL_CLASS, SelectField } from "./AppointmentParts";
 
 /**
  * Find a doctor: pick the doctor whose day is shown below, from the dropdown or one card per doctor, narrowed by
@@ -35,30 +33,33 @@ export default function DoctorSelector({
 
   return (
     <Card role="region" aria-labelledby="find-doctor-title" className="gap-0 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h3 id="find-doctor-title" className="text-xs text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 text-base font-semibold text-muted-foreground">
+        <span id="find-doctor-title" className="text-sm font-semibold text-foreground">
           Find a doctor
-        </h3>
-        <p className="text-xs text-muted-foreground" aria-live="polite">
+        </span>
+        <p className="text-sm font-semibold text-foreground" aria-live="polite">
           {shown.length} of {doctors.length} doctors shown
         </p>
       </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center">
-        <OutlinedSelect
-          id="find-doctor"
+      <div className="mt-2 grid gap-3 sm:grid-cols-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
+        <SelectField
           label="Select doctor"
+          id="find-doctor"
+          labelClassName={LABEL_CLASS}
           value={selected?.id ?? ""}
           onChange={onSelect}
           options={shown.map((d) => ({ value: d.id, label: `${d.name} · ${d.department}` }))}
           placeholder="No doctor matches"
         />
-        <OutlinedSelect
-          id="find-specialisation"
+        <SelectField
           label="Specialisation"
-          value={specialisation || ALL}
-          onChange={(value) => onSpecialisationChange(value === ALL ? "" : value)}
-          options={[{ value: ALL, label: "All specialisations" }, ...specialisationsOf(doctors).map((s) => ({ value: s, label: s }))]}
+          id="find-specialisation"
+          labelClassName={LABEL_CLASS}
+          value={specialisation}
+          onChange={onSpecialisationChange}
+          allLabel="All specialisations"
+          options={specialisationsOf(doctors).map((s) => ({ value: s, label: s }))}
         />
         <Button variant="outline" onClick={onClear} disabled={!filtered} className="sm:col-span-2 sm:justify-self-start md:col-span-1">
           Clear filters

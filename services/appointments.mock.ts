@@ -1,13 +1,17 @@
 // MOCK implementation of the Appointments service. Everything is kept in memory (gone on reload).
 // Today is the demo day: bookings in every state and a wait list for Dr. Meera Joshi. Other days start empty.
+// Wait-list offers run on the clock: an offer that has run out moves on the next time the day is read.
 import {
+  OFFER_MINUTES,
   buildDaySlots,
   duplicateBooking,
   filterAppointments,
   fromDateKey,
   isPastDay,
   isSunday,
+  nextForOffer,
   normalizeMobile,
+  offerProblem,
   slotProblem,
   toDateKey,
   validateHold,
@@ -15,15 +19,18 @@ import {
 } from "@/lib/appointments";
 import { DEMO_DOCTORS, DEMO_LATE, DEMO_LAYOUTS, DEMO_LEAVE, buildDemoAppointments, buildDemoPatients, buildDemoWaitList, buildNearbyAppointments } from "@/mocks/appointments";
 import type { AppointmentsOptions, AppointmentsService } from "@/services/appointments";
-import type { Appointment, BookingRequest, Doctor, Patient, PatientRegistration, WaitListEntry } from "@/types/appointments";
+import type { Appointment, BookingRequest, Doctor, Patient, PatientRegistration, Slot, WaitListEntry } from "@/types/appointments";
 
 const DELAY_MS = 300;
+
+/** A wait-list entry as stored; its status comes from its place in the queue (see waitListOf). */
+type QueueEntry = Omit<WaitListEntry, "status">;
 
 let delayMs = DELAY_MS;
 let demoDay = toDateKey(new Date());
 let patients: Patient[] = [];
 let appointments: Appointment[] = [];
-let waitList: WaitListEntry[] = [];
+let waitList: QueueEntry[] = [];
 let seeded = new Set<string>();
 let counter = 0;
 
@@ -93,7 +100,40 @@ function slotsFor(doctorId: string, date: string) {
   seed(date);
   const doctor = doctorOn(doctorId, date);
   const layout = DEMO_LAYOUTS[doctorId] ?? { blocks: [], walkInTimes: [] };
-  return buildDaySlots(doctor.session, layout, appointments.filter((a) => a.doctorId === doctorId && a.date === date));
+  settleOffers(doctorId, date);
+  const queue = queueOf(doctorId, date);
+  return buildDaySlots(doctor.session, layout, appointments.filter((a) => a.doctorId === doctorId && a.date === date)).map((slot): Slot => {
+    const offer = queue.find((w) => w.offeredTime === slot.time);
+    return offer ? { ...slot, status: "offered", offeredTo: offer.patient.name } : slot;
+  });
+}
+
+const queueOf = (doctorId: string, date: string) => waitList.filter((w) => w.doctorId === doctorId && w.date === date);
+
+function startOffer(entry: QueueEntry, time: string, from: number) {
+  entry.offeredTime = time;
+  entry.offerExpiresAt = new Date(from + OFFER_MINUTES * 60_000).toISOString();
+}
+
+function endOffer(entry: QueueEntry) {
+  delete entry.offeredTime;
+  delete entry.offerExpiresAt;
+}
+
+/** Moves every offer that has run out to the next eligible patient, whose 15 minutes start when the last ones ended. */
+function settleOffers(doctorId: string, date: string) {
+  const firstExpired = () =>
+    queueOf(doctorId, date)
+      .filter((w) => w.offerExpiresAt && Date.parse(w.offerExpiresAt) <= Date.now())
+      .sort((a, b) => a.offerExpiresAt!.localeCompare(b.offerExpiresAt!))[0];
+  for (let entry = firstExpired(); entry; entry = firstExpired()) {
+    const time = entry.offeredTime!;
+    const endedAt = Date.parse(entry.offerExpiresAt!);
+    endOffer(entry);
+    entry.lapsedTimes.push(time);
+    const next = nextForOffer(queueOf(doctorId, date), time);
+    if (next) startOffer(next, time, endedAt);
+  }
 }
 
 function appointmentOf(id: string): Appointment {
@@ -139,6 +179,22 @@ function createPatient(reg: PatientRegistration): Patient {
   return created;
 }
 
+const appointmentPatient = (p: Patient): Appointment["patient"] => ({ patientId: p.id, patientNumber: p.patientNumber, name: p.name, mobile: p.mobile });
+
+function registeredPatient(id: string): Patient {
+  const patient = patients.find((p) => p.id === id);
+  if (!patient) throw new Error("This patient was not found.");
+  return patient;
+}
+
+/** A booking that still waits for its registration. */
+function unregisteredBooking(id: string): Appointment {
+  const appointment = appointmentOf(id);
+  if (appointment.patient.patientId) throw new Error("This patient is already registered.");
+  if (appointment.status !== "booked") throw new Error("Only a booking that is still to come can be updated.");
+  return appointment;
+}
+
 function addAppointment(request: Omit<BookingRequest, "patient">, patient: Appointment["patient"]): Appointment {
   const appointment: Appointment = {
     id: `apt-new-${++counter}`,
@@ -155,10 +211,14 @@ function addAppointment(request: Omit<BookingRequest, "patient">, patient: Appoi
   return structuredClone(appointment);
 }
 
-const waitListOf = (doctorId: string, date: string) => {
+function waitListOf(doctorId: string, date: string): WaitListEntry[] {
   seed(date);
-  return structuredClone(waitList.filter((w) => w.doctorId === doctorId && w.date === date));
-};
+  settleOffers(doctorId, date);
+  return queueOf(doctorId, date).map((w, index) => ({
+    ...structuredClone(w),
+    status: w.offeredTime ? "offered" : index === 0 ? "next" : "waiting",
+  }));
+}
 
 export const mockAppointmentsService: AppointmentsService = {
   async getDoctors(date, options?: AppointmentsOptions) {
@@ -183,7 +243,7 @@ export const mockAppointmentsService: AppointmentsService = {
     await wait(delayMs, options?.signal);
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    const digits = q.replace(/\D/g, "");
+    const digits = /[a-z]/.test(q) ? "" : q.replace(/\D/g, ""); // "PN-20118" is a patient number, not part of a mobile
     return structuredClone(
       patients
         .filter(
@@ -196,14 +256,18 @@ export const mockAppointmentsService: AppointmentsService = {
     );
   },
 
+  async findDuplicatePatients(mobile, options?: AppointmentsOptions) {
+    await wait(delayMs, options?.signal);
+    return structuredClone(patients.filter((p) => p.mobile === normalizeMobile(mobile)));
+  },
+
   async book(request) {
     await wait(delayMs);
     checkSlot(request.doctorId, request.date, request.time, request.walkIn);
     if ("patientId" in request.patient) {
-      const p = patients.find((x) => x.id === (request.patient as { patientId: string }).patientId);
-      if (!p) throw new Error("This patient was not found.");
+      const p = registeredPatient(request.patient.patientId);
       checkDuplicate(p.id, request.doctorId, request.date);
-      return addAppointment(request, { patientId: p.id, patientNumber: p.patientNumber, name: p.name, mobile: p.mobile });
+      return addAppointment(request, appointmentPatient(p));
     }
     const { name, mobile } = request.patient;
     firstError(validateHold(name, mobile));
@@ -215,17 +279,22 @@ export const mockAppointmentsService: AppointmentsService = {
     // both are checked before anything is saved, so a taken slot does not leave a half-done registration
     firstError(validateRegistration(registration));
     checkSlot(request.doctorId, request.date, request.time, request.walkIn);
-    const p = createPatient(registration);
-    return addAppointment(request, { patientId: p.id, patientNumber: p.patientNumber, name: p.name, mobile: p.mobile });
+    return addAppointment(request, appointmentPatient(createPatient(registration)));
   },
 
   async completeRegistration(appointmentId, registration) {
     await wait(delayMs);
-    const appointment = appointmentOf(appointmentId);
-    if (appointment.patient.patientId) throw new Error("This patient is already registered.");
-    if (appointment.status !== "booked") throw new Error("Only a booking that is still to come can be updated.");
-    const p = createPatient(registration);
-    appointment.patient = { patientId: p.id, patientNumber: p.patientNumber, name: p.name, mobile: p.mobile };
+    const appointment = unregisteredBooking(appointmentId);
+    appointment.patient = appointmentPatient(createPatient(registration));
+    return structuredClone(appointment);
+  },
+
+  async linkPatient(appointmentId, patientId) {
+    await wait(delayMs);
+    const appointment = unregisteredBooking(appointmentId);
+    const p = registeredPatient(patientId);
+    checkDuplicate(p.id, appointment.doctorId, appointment.date);
+    appointment.patient = appointmentPatient(p);
     return structuredClone(appointment);
   },
 
@@ -257,6 +326,10 @@ export const mockAppointmentsService: AppointmentsService = {
     appointment.status = "cancelled";
     appointment.cancelledBy = "desk";
     appointment.cancelReason = reason;
+    // last in the list, so a slot cancelled more than once shows its latest cancellation
+    appointments = [...appointments.filter((a) => a !== appointment), appointment];
+    // a new cancellation, so everyone can be offered this slot again
+    for (const w of queueOf(appointment.doctorId, appointment.date)) w.lapsedTimes = w.lapsedTimes.filter((t) => t !== appointment.time);
     return structuredClone(appointment);
   },
 
@@ -268,17 +341,14 @@ export const mockAppointmentsService: AppointmentsService = {
   async addToWaitList(doctorId, date, patientId) {
     await wait(delayMs);
     seed(date);
-    const p = patients.find((x) => x.id === patientId);
-    if (!p) throw new Error("This patient was not found.");
-    if (!p.messageConsent) throw new Error("This patient has not agreed to messages, so a slot cannot be offered to them.");
-    const list = waitList.filter((w) => w.doctorId === doctorId && w.date === date);
-    if (list.some((w) => w.patient.id === patientId)) throw new Error("This patient is already on the wait list.");
+    const p = registeredPatient(patientId);
+    if (queueOf(doctorId, date).some((w) => w.patient.id === patientId)) throw new Error("This patient is already on the wait list.");
     waitList.push({
       id: `wl-new-${++counter}`,
       doctorId,
       date,
-      patient: { id: p.id, patientNumber: p.patientNumber, name: p.name, mobile: p.mobile },
-      status: list.some((w) => w.status !== "waiting") ? "waiting" : "next",
+      patient: { id: p.id, patientNumber: p.patientNumber, name: p.name, mobile: p.mobile, messageConsent: p.messageConsent },
+      lapsedTimes: [],
     });
     return waitListOf(doctorId, date);
   },
@@ -288,19 +358,18 @@ export const mockAppointmentsService: AppointmentsService = {
     const entry = waitList.find((w) => w.id === entryId);
     if (!entry) throw new Error("This wait-list entry was not found.");
     waitList = waitList.filter((w) => w.id !== entryId);
-    const rest = waitList.filter((w) => w.doctorId === entry.doctorId && w.date === entry.date);
-    if (entry.status !== "waiting" && rest.length > 0 && rest.every((w) => w.status === "waiting")) rest[0].status = "next";
     return waitListOf(entry.doctorId, entry.date);
   },
 
   async offerSlot(doctorId, date, time) {
     await wait(delayMs);
     const slot = slotsFor(doctorId, date).find((s) => s.time === time);
-    if (!slot || slot.status !== "open") throw new Error(`The ${time} slot is no longer open.`);
-    const next = waitList.find((w) => w.doctorId === doctorId && w.date === date && w.status === "next");
-    if (!next) throw new Error("There is no one on the wait list to offer this slot to.");
-    next.status = "offered";
-    next.offeredTime = time;
+    if (slot?.status === "offered") throw new Error(`The ${time} slot is already offered to ${slot.offeredTo}.`);
+    if (slot?.status !== "open" || !slot.freedBy || slot.keptForWalkIns) throw new Error(`The ${time} slot can no longer be offered.`);
+    const queue = queueOf(doctorId, date);
+    const next = nextForOffer(queue, time);
+    if (!next) throw new Error(offerProblem(queue, time)!);
+    startOffer(next, time, Date.now());
     return waitListOf(doctorId, date);
   },
 };

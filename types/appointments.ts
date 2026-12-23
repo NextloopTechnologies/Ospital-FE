@@ -22,7 +22,8 @@ export type DoctorSession = {
 };
 
 /** What a slot in the Day view is. Cancelled bookings free their slot, so the slot is open again. */
-export type SlotStatus = "open" | "booked" | "arrived" | "blocked";
+/** Offered: a cancelled slot held for a wait-list patient while their offer runs. */
+export type SlotStatus = "open" | "offered" | "booked" | "arrived" | "blocked";
 
 /** Completed: the consultation is over. No-show: the patient never came. */
 export type AppointmentStatus = "booked" | "arrived" | "completed" | "no-show" | "cancelled";
@@ -69,6 +70,8 @@ export type Slot = {
   appointment?: Appointment;
   /** An open slot freed by a cancellation; it can be offered to the wait list. */
   freedBy?: Appointment;
+  /** Who an offered slot is offered to. */
+  offeredTo?: string;
 };
 
 export type DaySchedule = {
@@ -124,10 +127,15 @@ export type WaitListEntry = {
   id: string;
   doctorId: string;
   date: string;
-  patient: Pick<Patient, "id" | "patientNumber" | "name" | "mobile">;
+  patient: Pick<Patient, "id" | "patientNumber" | "name" | "mobile" | "messageConsent">;
+  /** The first in the queue is next, the others wait; offered while an offer to them is open. */
   status: WaitListStatus;
   /** The slot offered to this patient, while an offer is open. */
   offeredTime?: string;
+  /** When that offer runs out (ISO date-time). */
+  offerExpiresAt?: string;
+  /** Slots whose offer this patient let run out; those are not offered to them again. */
+  lapsedTimes: string[];
 };
 
 export type AppointmentFilters = {

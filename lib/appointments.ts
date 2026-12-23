@@ -14,6 +14,7 @@ import type {
   Sex,
   Slot,
   VisitType,
+  WaitListEntry,
 } from "@/types/appointments";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -121,6 +122,7 @@ export function slotProblem(slots: Slot[], time: string, walkIn = false): string
   const slot = slots.find((s) => s.time === time);
   if (!slot) return "This slot is not in the doctor's session.";
   if (slot.status === "blocked") return `The ${time} slot is blocked${slot.blockReason ? ` (${slot.blockReason.toLowerCase()})` : ""}.`;
+  if (slot.status === "offered") return `The ${time} slot is on offer to the wait list.`;
   if (slot.status !== "open") return `The ${time} slot was just taken. Choose another slot.`;
   if (slot.keptForWalkIns && !walkIn) return `The ${time} slot is kept for walk-ins.`;
   return null;
@@ -142,10 +144,30 @@ export const isPastDay = (date: string, today: string) => date < today;
 export const suggestVisitType = (patient: Pick<Patient, "seenByDoctorIds"> | null, doctorId: string): VisitType =>
   patient?.seenByDoctorIds.includes(doctorId) ? "follow-up" : "new";
 
+// ---- wait list (proposed) ----
+
+/** How long a wait-list patient has to answer an offer. */
+export const OFFER_MINUTES = 15;
+
+/** Minutes left of an offer, rounded up. */
+export const offerMinutesLeft = (expiresAt: string, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 60_000));
+
+/** Who gets the offer for `time`: the first in the queue who agreed to messages, has no open offer and has not let this slot's offer run out. */
+export const nextForOffer = <T extends Omit<WaitListEntry, "status">>(entries: T[], time: string): T | null =>
+  entries.find((w) => w.patient.messageConsent && !w.offeredTime && !w.lapsedTimes.includes(time)) ?? null;
+
+/** Why `time` cannot be offered to anyone on the wait list, or null when it can. */
+export function offerProblem(entries: Omit<WaitListEntry, "status">[], time: string): string | null {
+  if (entries.length === 0) return "No one is on this doctor's wait list.";
+  if (nextForOffer(entries, time)) return null;
+  return "No one on the wait list can be offered this slot: they have not agreed to messages, already have an offer, or let this slot's offer run out.";
+}
+
 // ---- display text ----
 
 export const SLOT_STATUS_LABEL: Record<Slot["status"], string> = {
   open: "Open",
+  offered: "Offered",
   booked: "Booked",
   arrived: "Arrived",
   blocked: "Blocked",
@@ -156,7 +178,7 @@ export function slotTone(slot: Slot): StatusTone {
   if (slot.status === "arrived") return "success";
   if (slot.status === "booked") return "info";
   if (slot.status === "blocked") return "inactive";
-  return slot.freedBy ? "warning" : "neutral";
+  return slot.status === "offered" || slot.freedBy ? "warning" : "neutral";
 }
 
 export const APPOINTMENT_STATUS_LABEL: Record<AppointmentStatus, string> = {
@@ -205,7 +227,11 @@ const VISIT_TYPE_LABEL: Record<VisitType, string> = { new: "new", "follow-up": "
 export const patientSubline = (a: Appointment) =>
   a.patient.patientNumber ? `${a.patient.patientNumber} · ${VISIT_TYPE_LABEL[a.visitType]}` : "Not registered · name and mobile only";
 
-export const SEX_LABEL: Record<Sex, string> = { female: "Female", male: "Male", other: "Other" };
+/** "PN-20377", or "Not registered · 98765 44821" for a hold. */
+export const patientIdLine = ({ patient }: Pick<Appointment, "patient">) =>
+  patient.patientNumber ?? ["Not registered", patient.mobile && formatMobile(patient.mobile)].filter(Boolean).join(" · ");
+
+export const GENDER_LABEL: Record<Sex, string> = { female: "Female", male: "Male", other: "Other" };
 
 export const PAYER_LABEL: Record<PayerCategory, string> = {
   cash: "Cash",
@@ -215,11 +241,10 @@ export const PAYER_LABEL: Record<PayerCategory, string> = {
 };
 
 /** "34 years · Female · PN-20118 · 98765 44821". */
-export const patientSearchLine = (p: Patient) => `${p.age} years · ${SEX_LABEL[p.sex]} · ${p.patientNumber} · ${formatMobile(p.mobile)}`;
+export const patientSearchLine = (p: Patient) => `${p.age} years · ${GENDER_LABEL[p.sex]} · ${p.patientNumber} · ${formatMobile(p.mobile)}`;
 
-/** Placeholder reasons until the Appointments API provides its list. */
-export const MOVE_REASONS = ["Patient asked", "Doctor not available", "Doctor running late", "Booked in error", "Other"];
-export const CANCEL_REASONS = ["Patient asked", "Patient did not confirm", "Doctor not available", "Duplicate booking", "Other"];
+/** Why a booking is moved or cancelled. */
+export const CHANGE_REASONS = ["Patient asked", "Doctor is late or unavailable", "Patient could not be reached", "Booked by mistake", "Other"];
 
 export const APPOINTMENT_RULES = [
   "Two bookings for the last slot: one wins, the other is told it is taken",
@@ -257,7 +282,7 @@ export function validateHold(name: string, mobile: string): FieldErrors<"name" |
   return errors;
 }
 
-export type RegistrationField = "name" | "sex" | "age" | "mobile" | "privacyNoticeShown";
+export type RegistrationField = "name" | "sex" | "age" | "mobile" | "allergies" | "privacyNoticeShown";
 
 export function validateRegistration(reg: PatientRegistration): FieldErrors<RegistrationField> {
   const errors: FieldErrors<RegistrationField> = validateHold(reg.name, reg.mobile);
@@ -265,6 +290,7 @@ export function validateRegistration(reg: PatientRegistration): FieldErrors<Regi
   const age = Number(reg.age);
   if (!reg.age.trim()) errors.age = "Enter the age in years.";
   else if (!Number.isInteger(age) || age < 0 || age > 120) errors.age = "Enter a whole number from 0 to 120.";
+  if (!reg.noKnownAllergies && !reg.allergies.trim()) errors.allergies = "Enter the allergies, or tick No known allergies.";
   if (!reg.privacyNoticeShown) errors.privacyNoticeShown = "Show the privacy notice to the patient, then tick this box.";
   return errors;
 }
@@ -283,7 +309,6 @@ export const emptyRegistration = (name = "", mobile = ""): PatientRegistration =
 
 // ---- list view ----
 
-/** Matches the name or the patient number, ignoring case. */
 /** Name or patient number, in part and in any case; a patient who is not registered yet by mobile too. */
 const matchesPatient = (a: Appointment, query: string) => {
   const q = query.trim().toLowerCase();

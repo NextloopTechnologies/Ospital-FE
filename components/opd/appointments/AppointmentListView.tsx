@@ -1,27 +1,23 @@
 "use client";
 
-import { OutlinedInput } from "@/components/ui/outlined-field";
-import { OutlinedSelect } from "@/components/ui/outlined-select";
+import { memo } from "react";
+import DataTableHeader from "@/components/opd/common/DataTable/DataTableHeader";
+import { APPOINTMENT_COLUMNS } from "@/components/opd/config/tableColumns";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { StatusChip } from "@/components/ui/status-chip";
-import { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow, TableSkeletonRows } from "@/components/ui/table";
-import { APPOINTMENT_STATUS_LABEL, APPOINTMENT_STATUS_TONE, BOOKED_CHIP_CLASS, bookedViaText, formatDayTitle, formatMobile, isSunday } from "@/lib/appointments";
+import { Table, TableBody, TableCell, TableEmpty, TableRow, TableSkeletonRows } from "@/components/ui/table";
+import { APPOINTMENT_STATUS_LABEL, APPOINTMENT_STATUS_TONE, bookedViaText, formatDayTitle, isSunday, patientIdLine } from "@/lib/appointments";
 import type { Appointment, AppointmentFilters, Doctor } from "@/types/appointments";
-import { DayField } from "./AppointmentParts";
-
-const ALL = "all";
+import { AppointmentStatusChip, DayField, LABEL_CLASS, LoadError, RowActionButtons, SelectField, TwoLineText, optionsOf, type RowAction } from "./AppointmentParts";
 
 const STATUS_OPTIONS: { value: AppointmentFilters["status"]; label: string }[] = [
-  { value: ALL, label: "All" },
-  { value: "booked", label: "Booked" },
-  { value: "arrived", label: "Arrived" },
-  { value: "completed", label: "Completed" },
-  { value: "no-show", label: "No-show" },
-  { value: "cancelled", label: "Cancelled" },
+  { value: "all", label: "All" },
+  ...optionsOf(APPOINTMENT_STATUS_LABEL),
 ];
 
-export const shownText = (count: number) => `${count} appointment${count === 1 ? "" : "s"} shown.`;
+const shownText = (count: number) => `${count} appointment${count === 1 ? "" : "s"} shown.`;
 
 export function ListFilters({
   filters,
@@ -43,30 +39,34 @@ export function ListFilters({
       aria-label="Filters"
       className="grid items-end gap-3 p-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.6fr)_auto]"
     >
-      <DayField id="filter-date" label="Date" value={filters.date} onChange={(date) => onChange({ date })} />
-      <OutlinedSelect
-        id="filter-doctor"
+      <Field label="Date" id="filter-date" labelClassName={LABEL_CLASS} injectProps={false}>
+        <DayField id="filter-date" value={filters.date} onChange={(date) => onChange({ date })} className="w-full" />
+      </Field>
+      <SelectField
         label="Doctor"
-        value={filters.doctorId || ALL}
-        onChange={(value) => onChange({ doctorId: value === ALL ? "" : value })}
-        options={[{ value: ALL, label: "All doctors" }, ...doctors.map((d) => ({ value: d.id, label: d.name }))]}
+        id="filter-doctor"
+        labelClassName={LABEL_CLASS}
+        value={filters.doctorId}
+        onChange={(doctorId) => onChange({ doctorId })}
+        allLabel="All doctors"
+        options={doctors.map((d) => ({ value: d.id, label: d.name }))}
       />
-      <OutlinedSelect
-        id="filter-status"
+      <SelectField
         label="Status"
+        id="filter-status"
+        labelClassName={LABEL_CLASS}
         value={filters.status}
-        onChange={(value) => onChange({ status: value as AppointmentFilters["status"] })}
+        onChange={(status) => onChange({ status })}
         options={STATUS_OPTIONS}
       />
-      <OutlinedInput
-        id="filter-patient"
-        label="Patient"
-        type="search"
-        value={filters.patient}
-        placeholder="Name or patient number"
-        onChange={(event) => onChange({ patient: event.target.value })}
-        className="sm:col-span-2 md:col-span-2 xl:col-span-1"
-      />
+      <Field label="Patient" id="filter-patient" labelClassName={LABEL_CLASS} className="sm:col-span-2 md:col-span-2 xl:col-span-1">
+        <Input
+          type="search"
+          value={filters.patient}
+          placeholder="Name or patient number"
+          onChange={(event) => onChange({ patient: event.target.value })}
+        />
+      </Field>
       <Button variant="outline" onClick={onReset} disabled={!canReset} className="justify-self-start">
         Clear filters
       </Button>
@@ -74,116 +74,99 @@ export function ListFilters({
   );
 }
 
-export default function AppointmentListView({
-  date,
-  rows,
-  status,
-  doctors,
-  onRetry,
-  onView,
-  onMove,
-  onCancel,
-}: {
-  /** The day the filters show, for the empty messages. */
-  date: string;
-  rows: Appointment[];
-  status: "loading" | "ready" | "error";
-  doctors: Doctor[];
-  onRetry: () => void;
+type RowActions = {
   /** Opens the doctor's day; only given for today, the one day the Day view shows. */
   onView?: (appointment: Appointment) => void;
   onMove: (appointment: Appointment) => void;
   onCancel: (appointment: Appointment) => void;
-}) {
-  const doctorOf = (id: string) => doctors.find((d) => d.id === id);
-  const loading = status === "loading";
-  // OPD has no sessions on Sunday, whatever the other filters say
-  const sunday = isSunday(date);
-  const shown = sunday ? [] : rows;
+};
 
-  if (status === "error") {
-    return (
-      <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-critical bg-critical-bg p-8 text-center">
-        <p className="text-sm font-semibold text-critical-text">The appointments could not be loaded.</p>
-        <Button variant="outline" onClick={onRetry}>
-          Try again
-        </Button>
-      </div>
+function AppointmentRow({
+  appointment,
+  doctor,
+  onView,
+  onMove,
+  onCancel,
+}: RowActions & { appointment: Appointment; doctor: Doctor | undefined }) {
+  const { status, time, patient } = appointment;
+  const actions: RowAction[] = [];
+  if (onView) actions.push({ label: "View", onClick: () => onView(appointment), ariaLabel: `View ${doctor?.name ?? "the doctor"}'s day at ${time}` });
+  if (status === "booked") {
+    actions.push({ label: "Move", onClick: () => onMove(appointment) }, { label: "Cancel", onClick: () => onCancel(appointment) });
+  }
+  return (
+    <TableRow>
+      <TableCell className="pl-4 font-semibold">{time}</TableCell>
+      <TableCell className="whitespace-normal">
+        <TwoLineText title={doctor?.name ?? "—"} detail={doctor?.department} />
+      </TableCell>
+      <TableCell className="whitespace-normal">
+        <TwoLineText title={patient.name || "—"} detail={patientIdLine(appointment)} />
+      </TableCell>
+      <TableCell className="whitespace-normal">{bookedViaText(appointment)}</TableCell>
+      <TableCell>
+        <AppointmentStatusChip status={status} tone={APPOINTMENT_STATUS_TONE[status]} label={APPOINTMENT_STATUS_LABEL[status]} />
+      </TableCell>
+      <TableCell>
+        <RowActionButtons actions={actions} />
+      </TableCell>
+    </TableRow>
+  );
+}
+
+type AppointmentTableBodyProps = RowActions & {
+  /** The day the filters show, for the empty messages. */
+  date: string;
+  rows: Appointment[];
+  doctors: Doctor[];
+  loading: boolean;
+  sunday: boolean;
+};
+
+function AppointmentTableBody({ date, rows, doctors, loading, sunday, ...actions }: AppointmentTableBodyProps) {
+  if (sunday) return <TableEmpty colSpan={APPOINTMENT_COLUMNS.length}>No sessions on Sunday</TableEmpty>;
+  if (rows.length === 0) {
+    return loading ? (
+      <TableSkeletonRows columns={APPOINTMENT_COLUMNS.length} rows={8} />
+    ) : (
+      <TableEmpty colSpan={APPOINTMENT_COLUMNS.length}>No appointment matches these filters for {formatDayTitle(date)}</TableEmpty>
     );
   }
+  return rows.map((appointment) => (
+    <AppointmentRow
+      key={appointment.id}
+      appointment={appointment}
+      doctor={doctors.find((d) => d.id === appointment.doctorId)}
+      {...actions}
+    />
+  ));
+}
+
+type AppointmentListViewProps = Omit<AppointmentTableBodyProps, "loading" | "sunday"> & {
+  status: "loading" | "ready" | "error";
+  onRetry: () => void;
+};
+
+function AppointmentListView({ status, onRetry, ...body }: AppointmentListViewProps) {
+  if (status === "error") return <LoadError message="The appointments could not be loaded." onRetry={onRetry} />;
+
+  const loading = status === "loading";
+  // OPD has no sessions on Sunday, whatever the other filters say
+  const sunday = isSunday(body.date);
 
   return (
     <div className="space-y-3">
       <div className="overflow-hidden rounded-xl border bg-card shadow-card" aria-busy={loading || undefined}>
         <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="w-16 pl-4">Slot</TableHead>
-              <TableHead>Doctor</TableHead>
-              <TableHead>Patient</TableHead>
-              <TableHead>Booked via</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Action</TableHead>
-            </TableRow>
-          </TableHeader>
+          <DataTableHeader columns={APPOINTMENT_COLUMNS} />
           <TableBody>
-            {sunday ? (
-              <TableEmpty colSpan={6}>No sessions on Sunday</TableEmpty>
-            ) : loading && rows.length === 0 ? (
-              <TableSkeletonRows columns={6} rows={8} />
-            ) : rows.length === 0 ? (
-              <TableEmpty colSpan={6}>No appointment matches these filters for {formatDayTitle(date)}</TableEmpty>
-            ) : (
-              shown.map((a) => {
-                const doctor = doctorOf(a.doctorId);
-                return (
-                  <TableRow key={a.id}>
-                    <TableCell className="pl-4 font-semibold">{a.time}</TableCell>
-                    <TableCell className="whitespace-normal">
-                      <span className="block font-semibold text-foreground">{doctor?.name ?? "—"}</span>
-                      <span className="block text-xs text-muted-foreground">{doctor?.department}</span>
-                    </TableCell>
-                    <TableCell className="whitespace-normal">
-                      <span className="block font-semibold text-foreground">{a.patient.name || "—"}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {a.patient.patientNumber ?? ["Not registered", a.patient.mobile && formatMobile(a.patient.mobile)].filter(Boolean).join(" · ")}
-                      </span>
-                    </TableCell>
-                    <TableCell className="whitespace-normal">{bookedViaText(a)}</TableCell>
-                    <TableCell>
-                      <StatusChip
-                        tone={APPOINTMENT_STATUS_TONE[a.status]}
-                        label={APPOINTMENT_STATUS_LABEL[a.status]}
-                        className={a.status === "booked" ? BOOKED_CHIP_CLASS : undefined}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-2">
-                        {onView && (
-                          <Button size="sm" variant="outline" onClick={() => onView(a)} aria-label={`View ${doctor?.name ?? "the doctor"}'s day at ${a.time}`}>
-                            View
-                          </Button>
-                        )}
-                        {a.status === "booked" && (
-                          <>
-                            <Button size="sm" variant="outline" onClick={() => onMove(a)}>
-                              Move
-                            </Button>
-                            <Button size="sm" variant="outline" onClick={() => onCancel(a)}>
-                              Cancel
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
+            <AppointmentTableBody {...body} loading={loading} sunday={sunday} />
           </TableBody>
         </Table>
       </div>
-      {(!loading || sunday) && <p className="text-xs text-muted-foreground">{shownText(shown.length)}</p>}
+      {(!loading || sunday) && <p className="text-xs text-muted-foreground">{shownText(sunday ? 0 : body.rows.length)}</p>}
     </div>
   );
 }
+
+export default memo(AppointmentListView);

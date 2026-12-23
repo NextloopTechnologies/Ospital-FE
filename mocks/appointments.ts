@@ -157,15 +157,15 @@ export const buildDemoAppointments = (date: string, patients: Patient[] = buildD
 export const buildNearbyAppointments = (when: "previous" | "next", date: string, patients: Patient[] = buildDemoPatients()) =>
   toAppointments(when === "previous" ? PREVIOUS_DAY : NEXT_DAY, date, patients, `apt-${when}`);
 
-export function buildDemoWaitList(date: string, patients: Patient[] = buildDemoPatients()): WaitListEntry[] {
+export function buildDemoWaitList(date: string, patients: Patient[] = buildDemoPatients()): Omit<WaitListEntry, "status">[] {
   return (["PN-20610", "PN-20288"] as const).map((id, index) => {
     const p = patients.find((x) => x.id === id)!;
     return {
       id: `wl-${date}-${index + 1}`,
       doctorId: "doc-meera",
       date,
-      patient: { id: p.id, patientNumber: p.patientNumber, name: p.name, mobile: p.mobile },
-      status: index === 0 ? "next" : "waiting",
+      patient: { id: p.id, patientNumber: p.patientNumber, name: p.name, mobile: p.mobile, messageConsent: p.messageConsent },
+      lapsedTimes: [],
     };
   });
 }

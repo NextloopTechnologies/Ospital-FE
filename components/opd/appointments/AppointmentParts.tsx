@@ -1,13 +1,27 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
+import dynamic from "next/dynamic";
 import { CalendarIcon, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import { OutlinedLabel, outlinedBoxClasses } from "@/components/ui/outlined-field";
+import { Field } from "@/components/ui/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { StatusChip, type StatusTone } from "@/components/ui/status-chip";
 import { cn } from "@/lib/utils";
-import { formatDayTitle, fromDateKey, toDateKey } from "@/lib/appointments";
+import { BOOKED_CHIP_CLASS, formatDayTitle, fromDateKey, toDateKey } from "@/lib/appointments";
+
+// loaded when a date picker is first opened; the Day view never needs it
+const Calendar = dynamic(() => import("@/components/ui/calendar").then((m) => m.Calendar), {
+  loading: () => <div role="status" aria-label="Loading calendar" className="h-72 w-64" />,
+});
+
+/** The small muted label of the filter and booking fields. */
+export const LABEL_CLASS = "text-xs font-normal text-muted-foreground";
+
+/** Select options from a value-to-label map, in the map's order. */
+export const optionsOf = <T extends string>(labels: Record<T, string>) =>
+  (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
 
 /** Two or more buttons that pick one option (Day / List, Registered / Not registered yet). */
 export function Segmented<T extends string>({
@@ -84,6 +98,48 @@ export function InfoNote({
   );
 }
 
+/** A table cell's main line with a smaller detail under it. */
+export const TwoLineText = ({ title, detail }: { title: string; detail?: string }) => (
+  <>
+    <span className="block font-semibold text-foreground">{title}</span>
+    <span className="block text-xs text-muted-foreground">{detail}</span>
+  </>
+);
+
+/** The status chip of a slot or an appointment; Booked is teal in OPD. */
+export const AppointmentStatusChip = ({ status, tone, label }: { status: string; tone: StatusTone; label: string }) => (
+  <StatusChip tone={tone} label={label} className={status === "booked" ? BOOKED_CHIP_CLASS : undefined} />
+);
+
+/** `title` is the tooltip; without `onClick` the button is disabled and `title` says why. */
+export type RowAction = { label: string; onClick?: () => void; title?: string; ariaLabel?: string };
+
+/** The buttons in a table row's Action cell. */
+export const RowActionButtons = ({ actions }: { actions: RowAction[] }) => (
+  <div className="flex flex-wrap gap-2">
+    {actions.map(({ label, onClick, title, ariaLabel }) => (
+      <Button key={label} size="sm" variant="outline" onClick={onClick} disabled={!onClick} title={title} aria-label={ariaLabel}>
+        {label}
+      </Button>
+    ))}
+  </div>
+);
+
+export const ErrorText = ({ id, children }: { id?: string; children: React.ReactNode }) => (
+  <p id={id} role="alert" className="text-xs font-semibold text-critical-text">
+    {children}
+  </p>
+);
+
+export const LoadError = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
+  <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-critical bg-critical-bg p-8 text-center">
+    <p className="text-sm font-semibold text-critical-text">{message}</p>
+    <Button variant="outline" onClick={onRetry}>
+      Try again
+    </Button>
+  </div>
+);
+
 /** Open slots as buttons; the chosen one is pressed. */
 export function SlotPicker({
   times,
@@ -106,7 +162,7 @@ export function SlotPicker({
       {loading ? (
         <p role="status" className="text-sm text-muted-foreground">Loading open slots…</p>
       ) : times.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No open slots left in this session.</p>
+        <p className="text-sm text-muted-foreground">No open slot left. Add the patient to the wait list.</p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {times.map((time) => (
@@ -124,11 +180,7 @@ export function SlotPicker({
           ))}
         </div>
       )}
-      {error && (
-        <p role="alert" className="text-xs font-semibold text-critical-text">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText>{error}</ErrorText>}
     </fieldset>
   );
 }
@@ -143,54 +195,17 @@ export const LARGE_FORM_DIALOG = { size: "xl", className: "sm:min-h-[min(36rem,9
 /** The Book and Walk-in dialog: 576px wide, as tall as its content, 20px between sections. */
 export const COMPACT_FORM_DIALOG = { size: "md", className: "sm:max-w-xl", bodyClassName: "gap-5 pt-2" } as const;
 
-/** A date shown as "Mon 14 Dec 2026" that opens a calendar. With a label it is an outlined field like the others. */
-export function DayField({
-  id,
-  label,
-  value,
-  onChange,
-  className,
-}: {
-  id?: string;
-  /** Puts the label on the top border, as on OutlinedInput and OutlinedSelect. */
-  label?: string;
-  value: string;
-  onChange: (date: string) => void;
-  className?: string;
-}) {
+/** A date shown as "Mon 14 Dec 2026" that opens a calendar. */
+export function DayField({ id, value, onChange, className }: { id?: string; value: string; onChange: (date: string) => void; className?: string }) {
   const [open, setOpen] = useState(false);
-  const generatedId = useId();
-  const fieldId = id ?? generatedId;
-  const text = (
-    <>
-      {formatDayTitle(value)}
-      <CalendarIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-    </>
-  );
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      {label ? (
-        <div className={cn("relative min-w-0", className)}>
-          <PopoverTrigger asChild>
-            <button
-              id={fieldId}
-              type="button"
-              className={cn(outlinedBoxClasses({}), "flex h-10 items-center justify-between gap-2 pr-2.5 text-left pointer-coarse:h-11")}
-            >
-              {text}
-            </button>
-          </PopoverTrigger>
-          <OutlinedLabel htmlFor={fieldId} float="always">
-            {label}
-          </OutlinedLabel>
-        </div>
-      ) : (
-        <PopoverTrigger asChild>
-          <Button id={fieldId} type="button" variant="outline" className={cn("justify-between font-normal", className)}>
-            {text}
-          </Button>
-        </PopoverTrigger>
-      )}
+      <PopoverTrigger asChild>
+        <Button id={id} type="button" variant="outline" className={cn("justify-between font-normal", className)}>
+          {formatDayTitle(value)}
+          <CalendarIcon className="text-muted-foreground" aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"
@@ -207,3 +222,51 @@ export function DayField({
   );
 }
 
+type SimpleSelectProps<T extends string> = {
+  id: string;
+  value: T | "";
+  onChange: (value: T) => void;
+  options: { value: T; label: string }[];
+  /** Adds a first option with this label that stands for "" (no filter). */
+  allLabel?: string;
+  placeholder?: string;
+  invalid?: boolean;
+};
+
+const ALL = "all"; // Radix does not allow an empty option value
+
+/** A Radix select for plain string options. */
+export function SimpleSelect<T extends string>({ id, value, onChange, options, allLabel, placeholder, invalid }: SimpleSelectProps<T>) {
+  const items = allLabel ? [{ value: ALL, label: allLabel }, ...options] : options;
+  return (
+    <Select
+      value={value || (allLabel ? ALL : "")}
+      onValueChange={(next) => onChange((allLabel && next === ALL ? "" : next) as T)}
+    >
+      <SelectTrigger id={id} aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined} className="w-full">
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+type SelectFieldProps<T extends string> = Omit<SimpleSelectProps<T>, "invalid"> & {
+  label: string;
+  labelClassName?: string;
+  required?: boolean;
+  error?: string;
+};
+
+/** A labelled `SimpleSelect` with its error message. */
+export const SelectField = <T extends string>({ label, labelClassName, required, error, ...select }: SelectFieldProps<T>) => (
+  <Field label={label} id={select.id} labelClassName={labelClassName} required={required} requiredMark="asterisk" error={error} injectProps={false}>
+    <SimpleSelect {...select} invalid={!!error} />
+  </Field>
+);

@@ -1,27 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ActionDialog } from "@/components/ui/dialog";
-import { BOOKED_VIA_LABEL, defaultDoctorId, doctorsIn, formatDayTitle, patientSubline, slotRange, summarizeSession, toDateKey } from "@/lib/appointments";
+import { BOOKED_VIA_LABEL, defaultDoctorId, doctorsIn, formatDayTitle, nextForOffer, offerProblem, patientSubline, slotRange, summarizeSession, toDateKey } from "@/lib/appointments";
 import { appointmentsService } from "@/services/appointments";
-import type { Appointment, AppointmentFilters, WaitListEntry } from "@/types/appointments";
+import type { Appointment, AppointmentFilters, Doctor, Slot, WaitListEntry } from "@/types/appointments";
 import AddToWaitListDialog from "./AddToWaitListDialog";
 import AppointmentListView, { ListFilters } from "./AppointmentListView";
-import { FORM_DIALOG, InfoNote, Segmented } from "./AppointmentParts";
+import { FORM_DIALOG, InfoNote, LoadError, Segmented } from "./AppointmentParts";
 import BookSlotDialog from "./BookSlotDialog";
 import DaySlotTable, { type SlotActions } from "./DaySlotTable";
 import DoctorSelector from "./DoctorSelector";
 import ReasonDialog from "./ReasonDialog";
 import RegisterPatientDialog from "./RegisterPatientDialog";
 import { RulesCard, SessionSummaryCard, WaitListCard } from "./SessionPanels";
-import { errorMessage, useAppointmentList, useDaySchedule, useDoctors, useWaitList } from "./useAppointments";
+import { errorMessage, useAppointmentList, useDaySchedule, useDebounced, useDoctors, useOfferExpiry, useWaitList } from "./useAppointments";
 
 type View = "day" | "list";
 
+const VIEW_OPTIONS: { value: View; label: string }[] = [
+  { value: "day", label: "Day" },
+  { value: "list", label: "List" },
+];
+
 const NO_LIST_FILTERS: Omit<AppointmentFilters, "date"> = { doctorId: "", status: "all", patient: "" };
+
+// one empty list each, so the memoized tables do not redraw for a new but equal []
+const NO_DOCTORS: Doctor[] = [];
+const NO_SLOTS: Slot[] = [];
+const NO_APPOINTMENTS: Appointment[] = [];
 
 type DialogState =
   | { kind: "book" | "walk-in"; time?: string }
@@ -31,10 +41,10 @@ type DialogState =
   | { kind: "remove-wait"; entry: WaitListEntry }
   | null;
 
-export const PAGE_DESCRIPTION =
+const PAGE_DESCRIPTION =
   "One day per doctor. Each slot is open, booked, arrived or blocked. Reschedule and cancel always ask for a reason.";
 
-export const pageTitle = (date: string) => `Appointments · ${formatDayTitle(date)}`;
+const pageTitle = (date: string) => `Appointments · ${formatDayTitle(date)}`;
 
 export default function AppointmentsPage() {
   const [view, setView] = useState<View>("day");
@@ -46,10 +56,9 @@ export default function AppointmentsPage() {
   const [filters, setFilters] = useState<Omit<AppointmentFilters, "date">>(NO_LIST_FILTERS);
   const [version, setVersion] = useState(0);
   const [dialog, setDialog] = useState<DialogState>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
   const doctors = useDoctors(date);
-  const doctorList = doctors.data ?? [];
+  const doctorList = doctors.data ?? NO_DOCTORS;
   // the Day view shows only a doctor the Find a doctor filters let through
   const shownDoctors = doctorsIn(doctorList, specialisation);
   const doctor = shownDoctors.find((d) => d.id === doctorId) ?? null;
@@ -64,36 +73,40 @@ export default function AppointmentsPage() {
   const showDay = view === "day";
   const schedule = useDaySchedule(showDay && doctor?.session ? doctor.id : null, date, version);
   const waitList = useWaitList(showDay && doctor?.session ? doctor.id : null, date, version);
-  const list = useAppointmentList(showDay ? null : { ...filters, date: listDate }, version);
+  // the patient search waits for a pause in typing; an emptied one applies at once
+  const settledPatient = useDebounced(filters.patient);
+  const patient = filters.patient.trim() ? settledPatient : "";
+  const list = useAppointmentList(showDay ? null : { ...filters, patient, date: listDate }, version);
 
   // data for another doctor or day stays on screen only while the new one loads
   const scheduleFits = schedule.data?.doctor.id === doctorId && schedule.data?.date === date;
-  const slots = scheduleFits ? schedule.data!.slots : [];
+  const slots = scheduleFits ? schedule.data!.slots : NO_SLOTS;
   const waitEntries = (waitList.data ?? []).filter((w) => w.doctorId === doctorId && w.date === date);
   const doctorName = (id: string) => doctorList.find((d) => d.id === id)?.name ?? "the doctor";
 
+  const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  useOfferExpiry(waitList.data, refresh);
+
+  const closeDialog = () => setDialog(null);
+  const back = { label: "Back", onClick: closeDialog };
+
   const changed = (message: string) => {
     toast.success(message);
-    setDialog(null);
-    setVersion((v) => v + 1);
+    closeDialog();
+    refresh();
   };
 
-  /** Runs a row action that needs no form; only one runs at a time. */
-  const runAction = async (id: string, work: () => Promise<string>, fallback: string) => {
-    if (busyId) return;
-    setBusyId(id);
+  /** Runs a confirmed action that needs no form; its dialog lets only one run at a time. */
+  const runAction = async (work: () => Promise<string>, fallback: string) => {
     try {
-      toast.success(await work());
-      setDialog(null);
-      setVersion((v) => v + 1);
+      changed(await work());
     } catch (e) {
       toast.error(errorMessage(e, fallback));
-    } finally {
-      setBusyId(null);
     }
   };
 
-  const actions: SlotActions = {
+  // stable, so opening a dialog does not redraw the tables behind it
+  const actions = useMemo<SlotActions>(() => ({
     onBook: (time) => setDialog({ kind: "book", time }),
     onWalkIn: (time) => setDialog({ kind: "walk-in", time }),
     onCheckIn: (appointment) => setDialog({ kind: "check-in", appointment }),
@@ -101,40 +114,36 @@ export default function AppointmentsPage() {
     onMove: (appointment) => setDialog({ kind: "move", appointment }),
     onCancel: (appointment) => setDialog({ kind: "cancel", appointment }),
     onOffer: (time) => setDialog({ kind: "offer", time }),
-  };
+  }), []);
 
-  const checkIn = (appointment: Appointment) =>
-    runAction(
-      appointment.id,
-      async () => {
-        await appointmentsService.checkIn(appointment.id);
-        return `${appointment.patient.name} checked in.`;
-      },
-      "The patient could not be checked in.",
-    );
+  const viewDoctorDay = useCallback((a: Appointment) => {
+    setSpecialisation("");
+    setDoctorId(a.doctorId);
+    setView("day");
+  }, []);
+
+  // why the slot in the offer dialog cannot be offered to anyone
+  let offerBlocked = dialog?.kind === "offer" ? offerProblem(waitEntries, dialog.time) : null;
+  if (offerBlocked && waitList.status === "error") offerBlocked = "The wait list could not be loaded. Try again.";
+
+  const checkIn = ({ id, patient }: Appointment) =>
+    runAction(async () => {
+      await appointmentsService.checkIn(id);
+      return `${patient.name} checked in.`;
+    }, "The patient could not be checked in.");
 
   const offerSlot = (time: string) =>
-    runAction(
-      `offer-${time}`,
-      async () => {
-        const updated = await appointmentsService.offerSlot(doctorId!, date, time);
-        const offered = updated.find((w) => w.status === "offered" && w.offeredTime === time);
-        return `${time} offered to ${offered?.patient.name ?? "the wait list"} on WhatsApp for 15 minutes.`;
-      },
-      "The slot could not be offered.",
-    );
+    runAction(async () => {
+      const updated = await appointmentsService.offerSlot(doctorId!, date, time);
+      const offered = updated.find((w) => w.status === "offered" && w.offeredTime === time);
+      return `${time} offered to ${offered?.patient.name ?? "the wait list"} on WhatsApp for 15 minutes.`;
+    }, "The slot could not be offered.");
 
-  const nextOnWaitList = waitEntries.find((w) => w.status === "next");
-
-  const removeFromWaitList = (entry: WaitListEntry) =>
-    runAction(
-      entry.id,
-      async () => {
-        await appointmentsService.removeFromWaitList(entry.id);
-        return `${entry.patient.name} was removed from the wait list.`;
-      },
-      "The patient could not be removed.",
-    );
+  const removeFromWaitList = ({ id, patient }: WaitListEntry) =>
+    runAction(async () => {
+      await appointmentsService.removeFromWaitList(id);
+      return `${patient.name} was removed from the wait list.`;
+    }, "The patient could not be removed.");
 
   return (
     <div className="w-full space-y-4 p-3">
@@ -144,15 +153,7 @@ export default function AppointmentsPage() {
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Segmented<View>
-          label="View"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "day", label: "Day" },
-            { value: "list", label: "List" },
-          ]}
-        />
+        <Segmented<View> label="View" value={view} onChange={setView} options={VIEW_OPTIONS} />
         <div className="ml-auto flex gap-2">
           <Button onClick={() => setDialog({ kind: "walk-in" })} disabled={doctorList.length === 0}>
             <Plus aria-hidden="true" /> Walk-in
@@ -160,14 +161,7 @@ export default function AppointmentsPage() {
         </div>
       </div>
 
-      {doctors.status === "error" && (
-        <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-critical bg-critical-bg p-8 text-center">
-          <p className="text-sm font-semibold text-critical-text">The doctors for this day could not be loaded.</p>
-          <Button variant="outline" onClick={doctors.reload}>
-            Try again
-          </Button>
-        </div>
-      )}
+      {doctors.status === "error" && <LoadError message="The doctors for this day could not be loaded." onRetry={doctors.reload} />}
 
       {showDay && doctors.status !== "error" && (
         <>
@@ -195,19 +189,13 @@ export default function AppointmentsPage() {
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_17.5rem]">
               <div className="min-w-0">
                 {doctor?.session && schedule.status === "error" ? (
-                  <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-critical bg-critical-bg p-8 text-center">
-                    <p className="text-sm font-semibold text-critical-text">This doctor&apos;s day could not be loaded.</p>
-                    <Button variant="outline" onClick={schedule.reload}>
-                      Try again
-                    </Button>
-                  </div>
+                  <LoadError message="This doctor's day could not be loaded." onRetry={schedule.reload} />
                 ) : (
                   <DaySlotTable
                     session={doctor ? doctor.session : undefined}
                     slots={slots}
                     loading={schedule.status === "loading" || !doctor}
                     actions={actions}
-                    canOffer={waitEntries.some((w) => w.status === "next")}
                   />
                 )}
               </div>
@@ -250,21 +238,13 @@ export default function AppointmentsPage() {
           />
           <AppointmentListView
             date={listDate}
-            rows={list.data ?? []}
+            rows={list.data ?? NO_APPOINTMENTS}
             status={list.status}
             doctors={doctorList}
             onRetry={list.reload}
-            onView={
-              listDate === date
-                ? (a) => {
-                    setSpecialisation("");
-                    setDoctorId(a.doctorId);
-                    setView("day");
-                  }
-                : undefined
-            }
-            onMove={(appointment) => setDialog({ kind: "move", appointment })}
-            onCancel={(appointment) => setDialog({ kind: "cancel", appointment })}
+            onView={listDate === date ? viewDoctorDay : undefined}
+            onMove={actions.onMove}
+            onCancel={actions.onCancel}
           />
         </>
       )}
@@ -277,18 +257,18 @@ export default function AppointmentsPage() {
           initialDoctorId={doctorId}
           initialTime={dialog.time}
           version={version}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onBooked={changed}
         />
       )}
       {dialog?.kind === "check-in" && (
         <ActionDialog
           open
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           {...FORM_DIALOG}
           title={`Check in ${dialog.appointment.patient.name}`}
           description={`${patientSubline(dialog.appointment)} · ${doctorName(dialog.appointment.doctorId)}`}
-          secondaryAction={{ label: "Back", onClick: () => setDialog(null) }}
+          secondaryAction={back}
           primaryAction={{ label: "Check in", onClick: () => checkIn(dialog.appointment) }}
         >
           <dl className="grid grid-cols-2 gap-3">
@@ -313,7 +293,7 @@ export default function AppointmentsPage() {
           appointment={dialog.appointment}
           doctorName={doctorName(dialog.appointment.doctorId)}
           version={version}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onDone={changed}
         />
       )}
@@ -324,10 +304,14 @@ export default function AppointmentsPage() {
           saveLabel="Save registration"
           initialName={dialog.appointment.patient.name}
           initialMobile={dialog.appointment.patient.mobile}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onSave={async (registration) => {
             const updated = await appointmentsService.completeRegistration(dialog.appointment.id, registration);
             return `${updated.patient.name} is registered as ${updated.patient.patientNumber}. They can be checked in now.`;
+          }}
+          onUseExisting={async (existing) => {
+            const { patient: linked } = await appointmentsService.linkPatient(dialog.appointment.id, existing.id);
+            return `The ${dialog.appointment.time} booking is now for ${linked.name}, ${linked.patientNumber}.`;
           }}
           onDone={changed}
         />
@@ -338,29 +322,32 @@ export default function AppointmentsPage() {
           doctorName={doctor.name}
           date={date}
           entries={waitEntries}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onAdded={changed}
         />
       )}
       {dialog?.kind === "offer" && (
         <ActionDialog
           open
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           size="sm"
           title={`Offer the ${dialog.time} slot to the wait list?`}
-          description={`${nextOnWaitList?.patient.name ?? "The first patient on the wait list"} gets a WhatsApp message offering ${dialog.time} with ${doctor?.name ?? "the doctor"}. They have 15 minutes to accept, then it goes to the next person.`}
-          secondaryAction={{ label: "Back", onClick: () => setDialog(null) }}
-          primaryAction={{ label: "Send offer", onClick: () => offerSlot(dialog.time) }}
+          description={
+            offerBlocked ??
+            `${nextForOffer(waitEntries, dialog.time)?.patient.name} gets a WhatsApp message offering ${dialog.time} with ${doctor?.name ?? "the doctor"}. They have 15 minutes to accept, then it goes to the next person.`
+          }
+          secondaryAction={back}
+          primaryAction={offerBlocked ? undefined : { label: "Send offer", onClick: () => offerSlot(dialog.time) }}
         />
       )}
       {dialog?.kind === "remove-wait" && (
         <ActionDialog
           open
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           size="sm"
           title="Remove from the wait list?"
-          description={`${dialog.entry.patient.name} will no longer be offered a cancelled slot with ${doctor?.name ?? "this doctor"} today.`}
-          secondaryAction={{ label: "Back", onClick: () => setDialog(null) }}
+          description={`${dialog.entry.patient.name} will no longer be offered a cancelled slot with ${doctor?.name ?? "this doctor"} today.${dialog.entry.offeredTime ? ` Their offer for ${dialog.entry.offeredTime} is withdrawn.` : ""}`}
+          secondaryAction={back}
           primaryAction={{ label: "Remove", variant: "destructive", onClick: () => removeFromWaitList(dialog.entry) }}
         />
       )}
