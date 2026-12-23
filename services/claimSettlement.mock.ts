@@ -1,12 +1,13 @@
 // MOCK implementation of the Settlement service. Everything is kept in memory (gone on reload).
 // Test ids pick a starting state (see mocks/claimSettlement.ts). "scenario-error" fails to load; "scenario-prevent-error",
-// "scenario-decide-error" and "scenario-close-error" fail that action. The rules are checked here too, not only by the
+// "scenario-decide-error", "scenario-close-error" and "scenario-advice-error" fail that action.
+// The mock does not read the advice: it records a fixed sample payment for it. The rules are checked here too, not only by the
 // buttons. Closing the claim sets its status to Closed (claimDetail.mock.ts); decisions that matter are added to Comments
 // and history (claimFeed.mock.ts).
 import { buildSettlementScenario } from "@/mocks/claimSettlement";
 import { closeMockClaimAsSettled } from "@/services/claimDetail.mock";
 import { pushMockFeedItem } from "@/services/claimFeed.mock";
-import { checkClose, checkDecision, checkPreventable } from "@/lib/settlement";
+import { calculateFee, checkClose, checkDecision, checkPreventable, totalPaid } from "@/lib/settlement";
 import { isPreventableBy } from "@/lib/reconsideration";
 import type { ClaimSettlementService, SettlementServiceOptions } from "@/services/claimSettlement";
 import type { SettlementData } from "@/types/claimSettlement";
@@ -52,6 +53,19 @@ export const mockClaimSettlementService: ClaimSettlementService = {
     await wait(DELAY_MS, options?.signal);
     failIf(claimId, "scenario-error", "The settlement service did not respond.");
     return structuredClone(load(claimId));
+  },
+
+  async recordPaymentAdvice(claimId, advice, options?: SettlementServiceOptions) {
+    await wait(DELAY_MS, options?.signal);
+    failIf(claimId, "scenario-advice-error", "The payment advice could not be matched to this claim.");
+    const data = load(claimId);
+    if (data.payments.some((p) => p.advice?.id === advice.id)) return structuredClone(data);
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    data.payments.push({ id: `pay-advice-${++counter}`, receivedAt: today, bankReference: "UTR 6120458831", advice, alsoCovers: [], amount: 240000 });
+    data.fee = calculateFee({ amountPaid: totalPaid(data.payments), cap: data.fee.cap, percent: data.fee.percent });
+    historyItem(claimId, "Payment advice uploaded");
+    return structuredClone(data);
   },
 
   async setPreventableBy(claimId, deductionId, value, options?: SettlementServiceOptions) {

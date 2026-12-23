@@ -18,6 +18,9 @@ export type ClaimDocument = {
   date: string | null;
   /** link to open the file; the mock documents have none */
   url?: string | null;
+  /** bytes; unknown for some documents added elsewhere */
+  size?: number | null;
+  uploadedBy?: string | null;
 };
 
 export type ClaimWorkflow = {

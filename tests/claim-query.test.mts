@@ -364,18 +364,18 @@ describe("all queries table", () => {
 
 describe("tab states", () => {
   const out = render(h(ClaimQueryTab, { claimId: "tab-1" }));
-  it("shows the help line and a loading state first", () => {
-    assert.ok(out.includes("Query: the insurer asks for more details before it decides."));
+  it("shows only the loading state first", () => {
+    assert.ok(!out.includes(QUERY_HELP));
     assert.equal(QUERY_HELP, "Query: the insurer asks for more details before it decides.");
     assert.match(out, /role="status" aria-label="Loading queries"/);
   });
   it("has the empty and error messages (source)", () => {
-    assert.equal(NO_QUERIES_MESSAGE, "No queries on this claim");
-    assert.match(read("components/claim-detail/ClaimQueryTab.tsx"), /We could not load the queries\./);
+    assert.equal(NO_QUERIES_MESSAGE, "No query from the insurer");
+    assert.match(read("components/claim-detail/ClaimQueryTab.tsx"), /<TabErrorState tabName="Query" onRetry=\{q\.reload\} \/>/);
   });
   it("is part of the Claim Detail page and reloads the claim after a change (source)", () => {
     assert.equal(QUERY_TAB, 2);
-    assert.match(read("components/claim-detail/ClaimDetailPage.tsx"), /activeTab === QUERY_TAB && <ClaimQueryTab claimId=\{claim\.id\} onChanged=\{\(\) => void reload\(\)\} \/>/);
+    assert.match(read("components/claim-detail/ClaimDetailPage.tsx"), /activeTab === QUERY_TAB && <ClaimQueryTab claimId=\{claim\.id\} onChanged=\{\(\) => void reload\(\)\} payerName=\{claim\.tpaName \?\? claim\.insuranceCompany\} \/>/);
   });
   it("lets the layout wrap on tablet widths (source)", () => {
     const parts = read("components/claim-detail/QueryParts.tsx");

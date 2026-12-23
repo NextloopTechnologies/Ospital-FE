@@ -689,9 +689,9 @@ describe("the tab", () => {
   const stub = { busy: null, error: null, updateCause: noop, saveLetter: noop, advance: noop, confirmReview: noop, accept: noop, proposeWriteOff: noop } as never;
   const body = (data: ReconsiderationData) => render(h(ReconsiderationBody, { data, documents: MOCK_DOCUMENTS, now: NOW, r: stub }));
 
-  it("shows the help line, and a loading state first", () => {
+  it("shows only the loading state first", () => {
     const out = render(h(ClaimReconsiderationTab, { claimId: "c1", documents: MOCK_DOCUMENTS }));
-    assert.match(out, /Reconsideration: ask the insurer to review a rejection\./);
+    assert.doesNotMatch(out, /Reconsideration: ask the insurer/);
     assert.match(out, /role="status"[^>]*aria-label="Loading the rejection"/);
   });
   it("is the fourth tab, labelled Reconsideration, and is shown by the page (source)", () => {
@@ -744,8 +744,8 @@ describe("the tab", () => {
   });
   it("has the error, empty and no-rejection states (source)", () => {
     const tab = read("components/claim-detail/ClaimReconsiderationTab.tsx");
-    assert.match(tab, /We could not load the rejection\./);
-    assert.match(tab, /Try again/);
+    assert.match(tab, /<TabErrorState/);
+    assert.match(tab, /tabName="Reconsideration" onRetry=\{r\.reload\}/);
     assert.match(tab, /r\.data\.rejection === null/);
     assert.match(tab, /NO_REJECTION_MESSAGE/);
   });
