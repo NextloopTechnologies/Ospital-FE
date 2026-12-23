@@ -63,15 +63,27 @@ export function formatReceived(value: unknown): string {
   return `${formatDate(value)}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** Minutes as "1 h 50 min", "45 min" or "2 h"; "Not set" when missing. */
-export function formatDuration(minutes: unknown): string {
+/**
+ * Minutes as "1 h 50 min", "45 min" or "2 h"; "Not set" when missing. With `padMinutes` the minutes after an hour have
+ * two digits ("1 h 05 min"), as the Discharge tab shows them.
+ */
+export function formatDuration(minutes: unknown, options: { padMinutes?: boolean } = {}): string {
   if (isMissing(minutes)) return NOT_SET;
   const total = Math.round(Number(minutes));
   if (!Number.isFinite(total) || total < 0) return NOT_SET;
   const h = Math.floor(total / 60);
   const m = total % 60;
   if (h === 0) return `${m} min`;
-  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+  const shownMinutes = options.padMinutes ? String(m).padStart(2, "0") : String(m);
+  return m === 0 ? `${h} h` : `${h} h ${shownMinutes} min`;
+}
+
+/** "1 day" or "31 days"; "Not set" when missing. */
+export function formatDays(days: unknown): string {
+  if (isMissing(days)) return NOT_SET;
+  const n = Math.round(Number(days));
+  if (!Number.isFinite(n) || n < 0) return NOT_SET;
+  return `${n} ${n === 1 ? "day" : "days"}`;
 }
 
 export type TimeLeft = {

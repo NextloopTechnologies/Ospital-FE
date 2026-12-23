@@ -128,6 +128,42 @@ export function reconSteps(
   return RECON_STEPS.map((step, index) => ({ ...step, state: index < current ? "completed" : index === current ? "current" : "pending" }));
 }
 
+// ── who may review ─────────────────────────────────────────────────────────
+
+/** The app has no doctor role yet. These are the role names the medical reviewer is expected to carry in the session. */
+export const MEDICAL_REVIEWER_ROLES = ["DOCTOR", "MEDICAL_REVIEWER"];
+
+/** `role` can hold several roles separated by commas, as the session cookie does. */
+export const isMedicalReviewer = (role: string | null | undefined) => (role ?? "").split(",").some((r) => MEDICAL_REVIEWER_ROLES.includes(r.trim()));
+
+export const REVIEWER_ONLY_TEXT = "Only the medical reviewer (a doctor) can approve a letter or send it back.";
+
+export const checkReviewer = (actor: { role: string | null } | null | undefined): SimpleCheck =>
+  actor && isMedicalReviewer(actor.role) ? { ok: true } : { ok: false, reason: REVIEWER_ONLY_TEXT };
+
+export const RETURN_HELP = "Tell the writer what to fix. The letter goes back to the draft step and can be edited again.";
+
+export const checkReturnReason = (reason: string): SimpleCheck =>
+  reason.trim() === "" ? { ok: false, reason: "Write what needs to be fixed." } : { ok: true };
+
+// ── another appeal ─────────────────────────────────────────────────────────
+
+export const NEW_APPEAL_HELP = "The insurer upheld the rejection. You can appeal again with a new letter while the appeal window is open.";
+
+/**
+ * A new attempt can start once the insurer has upheld the newest one, the rejection was not accepted, and the appeal
+ * window (when the insurer sets one) is still open. An attempt that is still being worked on is never replaced.
+ */
+export function checkNewAppeal(data: Pick<ReconsiderationData, "rejection" | "requests" | "acceptance">, now: Date = new Date()): SimpleCheck {
+  if (!data.rejection) return { ok: false, reason: "This claim has no rejection." };
+  if (data.acceptance) return { ok: false, reason: "The rejection was accepted. The claim is closed." };
+  const request = activeRequest(data.requests);
+  if (!request || request.currentStep !== "decided") return { ok: false, reason: "The current request has not been answered yet." };
+  if (request.insurerDecision?.outcome !== "upheld") return { ok: false, reason: "The insurer approved the claim. There is nothing to appeal." };
+  if (appealWindow(data.rejection.appealDeadline, now)?.tone === "overdue") return { ok: false, reason: "The appeal window is closed." };
+  return { ok: true };
+}
+
 export type ReconAction = "request_review" | "confirm_review" | "send";
 export type ReconCheck = { ok: true; action: ReconAction; label: string } | { ok: false; reason: string; label: string | null };
 
@@ -150,6 +186,8 @@ export function checkReconAction(input: {
   letter: string;
   selectedDocumentIds: string[];
   closed?: boolean;
+  /** true only when the signed-in person is a medical reviewer; only they can confirm the review */
+  isReviewer?: boolean;
 }): ReconCheck {
   const { request, rejection, letter, selectedDocumentIds } = input;
   const step: ReconStep = request?.currentStep ?? "drafted";
@@ -161,6 +199,7 @@ export function checkReconAction(input: {
   if (step === "medical_review") action = isMedicallyCleared(request!, rejection) ? "send" : "confirm_review";
   const label = RECON_ACTION_LABELS[action];
 
+  if (action === "confirm_review" && !input.isReviewer) return { ok: false, reason: REVIEWER_ONLY_TEXT, label };
   if (rejection.cause === null) return { ok: false, reason: "Choose the cause of the rejection first.", label };
   if (letter.trim() === "") return { ok: false, reason: "Write the letter first.", label };
   if (selectedDocumentIds.length === 0) return { ok: false, reason: "Select at least one paper to attach.", label };
@@ -169,6 +208,7 @@ export function checkReconAction(input: {
 
 /** One short line saying what the request is waiting for. */
 export function reconStatusText(request: ReviewRequest | null, rejection: Pick<Rejection, "cause" | "medicalReviewStatus">): string {
+  if (request?.currentStep === "drafted" && request.returned) return `Sent back by ${request.returned.by}: ${request.returned.reason} Fix the letter and send it for medical review again.`;
   if (!request || request.currentStep === "drafted") return "Not sent yet. Nothing goes to the insurer until a person sends it.";
   if (request.currentStep === "decided") return "The insurer has answered.";
   if (request.currentStep === "sent") return "Sent to the insurer. Waiting for its answer.";

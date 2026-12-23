@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claimReconsiderationService, type ClaimReconsiderationService } from "@/services/claimReconsideration";
-import type { PreventableBy, ReconStep, ReconsiderationData, RejectionCause } from "@/types/claimReconsideration";
+import type { PreventableBy, ReconStep, ReconsiderationData, RejectionCause, ReviewActor } from "@/types/claimReconsideration";
 
 export type ReconStatus = "loading" | "ready" | "error";
-export type ReconActionName = "cause" | "save" | "advance" | "confirm" | "accept" | "writeoff";
+export type ReconActionName = "cause" | "save" | "advance" | "confirm" | "return" | "appeal" | "accept" | "writeoff";
 
 /** What is being done right now, so only that button shows a spinner. */
 export type ReconBusy = ReconActionName | null;
@@ -18,7 +18,7 @@ const messageOf = (error: unknown, fallback: string) => (error instanceof Error 
  * cannot send, confirm, accept or propose twice. `onChanged` is called after a change that other parts of the page show
  * (the claim is closed when the rejection is accepted).
  */
-export function useReconsideration(claimId: string, options: { service?: ClaimReconsiderationService; onChanged?: () => void } = {}) {
+export function useReconsideration(claimId: string, options: { service?: ClaimReconsiderationService; actor?: ReviewActor | null; onChanged?: () => void } = {}) {
   const service = options.service ?? claimReconsiderationService;
   const [data, setData] = useState<ReconsiderationData | null>(null);
   const [status, setStatus] = useState<ReconStatus>("loading");
@@ -28,6 +28,8 @@ export function useReconsideration(claimId: string, options: { service?: ClaimRe
   const onChangedRef = useRef(options.onChanged);
   onChangedRef.current = options.onChanged;
   const [attempt, setAttempt] = useState(0);
+  const actorRef = useRef(options.actor ?? null);
+  actorRef.current = options.actor ?? null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,9 +87,26 @@ export function useReconsideration(claimId: string, options: { service?: ClaimRe
     [claimId, run, service],
   );
 
-  const confirmReview = useCallback(() => run("confirm", "The medical review could not be saved.", () => service.confirmMedicalReview(claimId)), [claimId, run, service]);
+  // the person is read when the button is pressed; without a signed-in person nothing is sent (the service would refuse it anyway)
+  const confirmReview = useCallback(
+    () =>
+      run("confirm", "The medical review could not be saved.", () => {
+        if (!actorRef.current) throw new Error("Sign in as the medical reviewer to approve this letter.");
+        return service.confirmMedicalReview(claimId, actorRef.current);
+      }),
+    [claimId, run, service],
+  );
+  const returnReview = useCallback(
+    (reason: string) =>
+      run("return", "The letter could not be sent back.", () => {
+        if (!actorRef.current) throw new Error("Sign in as the medical reviewer to send this letter back.");
+        return service.returnMedicalReview(claimId, reason, actorRef.current);
+      }),
+    [claimId, run, service],
+  );
+  const startAppeal = useCallback(() => run("appeal", "The new appeal could not be started.", () => service.startNewAppeal(claimId)), [claimId, run, service]);
   const accept = useCallback(() => run("accept", "The rejection could not be recorded as accepted.", () => service.acceptRejection(claimId)), [claimId, run, service]);
   const proposeWriteOff = useCallback((reason: string) => run("writeoff", "The write-off could not be sent for approval.", () => service.proposeWriteOff(claimId, reason)), [claimId, run, service]);
 
-  return { data, status, busy, error, clearError: () => setError(null), reload, updateCause, saveLetter, advance, confirmReview, accept, proposeWriteOff };
+  return { data, status, busy, error, clearError: () => setError(null), reload, updateCause, saveLetter, advance, confirmReview, returnReview, startAppeal, accept, proposeWriteOff };
 }

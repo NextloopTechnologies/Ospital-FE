@@ -2,9 +2,9 @@
 // Test ids pick a starting state (see mocks/claimReconsideration.ts): "scenario-no-rejection", "scenario-no-request",
 // "scenario-medical-pending", "scenario-medical-done", "scenario-sent", "scenario-decided", "scenario-history",
 // "scenario-accepted", "scenario-writeoff-pending". "scenario-error" fails to load; "scenario-cause-error",
-// "scenario-save-error", "scenario-advance-error", "scenario-accept-error" and "scenario-writeoff-error" fail that action.
+// "scenario-save-error", "scenario-advance-error", "scenario-return-error", "scenario-appeal-error", "scenario-accept-error" and "scenario-writeoff-error" fail that action.
 // The rules are checked here too, not only by the buttons. Accepting also closes the claim in claimDetail.mock.ts.
-import { REVIEWER_NAME, buildScenario } from "@/mocks/claimReconsideration";
+import { buildScenario } from "@/mocks/claimReconsideration";
 import { closeMockClaimAsRejected } from "@/services/claimDetail.mock";
 import {
   activeRequest,
@@ -13,6 +13,9 @@ import {
   checkWriteOffReason,
   confirmationFor,
   causeNeedsConfirmation,
+  checkNewAppeal,
+  checkReturnReason,
+  checkReviewer,
   isCause,
   isPreventableBy,
   sortRequestsNewestFirst,
@@ -100,6 +103,7 @@ export const mockClaimReconsiderationService: ClaimReconsiderationService = {
         approvedBy: null,
         sentAt: null,
         insurerDecision: null,
+        returned: null,
       });
     }
     return structuredClone(data);
@@ -117,6 +121,7 @@ export const mockClaimReconsiderationService: ClaimReconsiderationService = {
     if (check.action === "request_review") {
       request.currentStep = "medical_review";
       request.medicalReviewStatus = "in_review";
+      request.returned = null;
     } else if (check.action === "send") {
       request.currentStep = "sent";
       request.sentAt = new Date().toISOString();
@@ -126,16 +131,59 @@ export const mockClaimReconsiderationService: ClaimReconsiderationService = {
     return structuredClone(data);
   },
 
-  async confirmMedicalReview(claimId, options?: ReconsiderationServiceOptions) {
+  async confirmMedicalReview(claimId, actor, options?: ReconsiderationServiceOptions) {
     await wait(DELAY_MS, options?.signal);
     failIf(claimId, "scenario-advance-error", "The medical review could not be saved.");
     const { data, rejection } = openRejection(claimId);
+    const who = checkReviewer(actor);
+    if (who.ok === false) throw new Error(who.reason);
     const request = activeRequest(data.requests);
     if (!request || request.currentStep !== "medical_review") throw new Error("The letter has not been sent for medical review.");
     if (request.medicalReviewStatus === "approved" && !causeNeedsConfirmation(rejection)) throw new Error("The medical review is already done.");
     request.medicalReviewStatus = "approved";
-    request.approvedBy = REVIEWER_NAME;
+    request.approvedBy = actor.name; // the person who really approved, never a fixed name
     if (rejection.cause === "medical_necessity") rejection.medicalReviewStatus = "confirmed";
+    return structuredClone(data);
+  },
+
+  async returnMedicalReview(claimId, reason, actor, options?: ReconsiderationServiceOptions) {
+    await wait(DELAY_MS, options?.signal);
+    failIf(claimId, "scenario-return-error", "The letter could not be sent back.");
+    const { data, rejection } = openRejection(claimId);
+    const who = checkReviewer(actor);
+    if (who.ok === false) throw new Error(who.reason);
+    const why = checkReturnReason(reason);
+    if (why.ok === false) throw new Error(why.reason);
+    const request = activeRequest(data.requests);
+    if (!request || request.currentStep !== "medical_review") throw new Error("The letter is not in medical review.");
+    request.currentStep = "drafted";
+    request.medicalReviewStatus = "pending";
+    request.approvedBy = null;
+    request.returned = { by: actor.name, reason: reason.trim(), at: new Date().toISOString() };
+    rejection.medicalReviewStatus = confirmationFor(rejection.cause, "pending"); // a medical cause must be confirmed again
+    return structuredClone(data);
+  },
+
+  async startNewAppeal(claimId, options?: ReconsiderationServiceOptions) {
+    await wait(DELAY_MS, options?.signal);
+    failIf(claimId, "scenario-appeal-error", "The new appeal could not be started.");
+    const { data, rejection } = openRejection(claimId);
+    const check = checkNewAppeal(data);
+    if (check.ok === false) throw new Error(check.reason);
+    const last = activeRequest(data.requests)!;
+    data.requests.push({
+      id: `rr-${++counter}`,
+      attempt: last.attempt + 1,
+      letter: last.letter,
+      selectedDocumentIds: [...last.selectedDocumentIds],
+      currentStep: "drafted",
+      medicalReviewStatus: "pending",
+      approvedBy: null,
+      sentAt: null,
+      insurerDecision: null,
+      returned: null,
+    });
+    rejection.medicalReviewStatus = confirmationFor(rejection.cause, "pending"); // the new letter is reviewed again
     return structuredClone(data);
   },
 

@@ -31,6 +31,7 @@ const draftRequest = (): ReviewRequest => ({
   approvedBy: null,
   sentAt: null,
   insurerDecision: null,
+  returned: null,
 });
 
 /**
@@ -63,7 +64,7 @@ export function buildDemoReconsideration(now: Date = new Date()): Reconsideratio
 
 /**
  * The states the tab can be in, picked by a claim id that starts with the scenario name (for demos and tests):
- * no-rejection, no-request, medical-pending, medical-done, sent, decided, history, accepted, writeoff-pending.
+ * no-rejection, no-request, medical-pending, medical-done, sent, decided, upheld, history, accepted, writeoff-pending.
  * Any other id gives the demo state. Ids that start with "scenario-" and end in "-error" only change the service.
  */
 export function buildScenario(claimId: string, now: Date = new Date()): ReconsiderationData {
@@ -89,6 +90,16 @@ export function buildScenario(claimId: string, now: Date = new Date()): Reconsid
       approvedBy: REVIEWER_NAME,
       sentAt,
       insurerDecision: { decidedAt: now.toISOString(), outcome: "overturned", note: "The new papers support the surgery." },
+    });
+    data.rejection!.medicalReviewStatus = "confirmed";
+  } else if (is("upheld")) {
+    // the insurer rejected the appeal and nothing newer exists: another appeal can start
+    Object.assign(request, {
+      currentStep: "decided",
+      medicalReviewStatus: "approved",
+      approvedBy: REVIEWER_NAME,
+      sentAt,
+      insurerDecision: { decidedAt: now.toISOString(), outcome: "upheld", note: "The records still do not show that other treatment was tried." },
     });
     data.rejection!.medicalReviewStatus = "confirmed";
   } else if (is("history")) {

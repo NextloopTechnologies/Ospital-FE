@@ -54,6 +54,13 @@ export function closeMockClaimAsRejected(claimId: string) {
   claim.statusLabel = "Closed (rejected)";
 }
 
+/** Used by the mock Settlement service: closing the claim once every deduction is decided. */
+export function closeMockClaimAsSettled(claimId: string) {
+  const claim = claimFor(claimId);
+  claim.statusType = StatusType.SETTLED;
+  claim.statusLabel = "Closed";
+}
+
 /** Used by the mock Query service: the Query tab count is the number of open queries. */
 export function setMockClaimQueryCount(claimId: string, count: number) {
   claimFor(claimId).queryCount = count;
