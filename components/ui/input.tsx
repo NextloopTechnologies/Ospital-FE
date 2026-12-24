@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 
 // Shared control look, also used by Textarea, Select trigger and native selects.
 export const CONTROL_CLASSES =
-  "focus-ring w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60 aria-invalid:border-critical aria-invalid:border-2"
+  "focus-visible:border-primary w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60 aria-invalid:border-critical aria-invalid:border-2"
 
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (

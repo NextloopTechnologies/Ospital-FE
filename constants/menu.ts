@@ -26,6 +26,14 @@ import {
 const NAV_ENTRIES = [
   { label: "Dashboard", path: "/", icon: dashboardImage, activeIcon: dashboardActive, roles: ["HOSPITAL", "HOSPITAL_MANAGER", "SUPER_ADMIN", "ADMIN"] },
   { label: "Claims", path: "/claims", icon: claim, activeIcon: claimActive, roles: ["HOSPITAL", "HOSPITAL_MANAGER", "SUPER_ADMIN", "ADMIN"] },
+  {
+    label: "OPD",
+    path: "/opd",
+    icon: claim,
+    activeIcon: claimActive,
+    children: [{ label: "Appointments", path: "/opd/appointments" }],
+    roles: ["HOSPITAL", "HOSPITAL_MANAGER", "SUPER_ADMIN", "ADMIN"],
+  },
   { label: "Patients", path: "/patients", icon: patient, activeIcon: patientActive, roles: ["HOSPITAL", "HOSPITAL_MANAGER", "SUPER_ADMIN", "ADMIN"] },
   { label: "Settlements", path: "/settlements", icon: claim, activeIcon: claimActive, roles: ["SUPER_ADMIN", "ADMIN"] },
   { label: "Manager Chat", path: "/manager-chat", icon: patient, activeIcon: patientActive, roles: ["HOSPITAL_MANAGER", "SUPER_ADMIN", "ADMIN"] },

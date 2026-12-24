@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { Button, type ButtonProps } from "@/components/ui/button"
 
 function Dialog({
   ...props
@@ -150,7 +151,196 @@ function DialogDescription({
   )
 }
 
+
+// ---- ActionDialog: title, scrolling content and a row of actions, for feature dialogs (forms, confirmations).
+// The feature passes its form as children and keeps its own validation and API calls. This lays the dialog out,
+// decides when it may close and runs async actions: while one runs it spins and the dialog is locked, and if it
+// fails its error is shown above the actions.
+
+type DialogAction = {
+  label: React.ReactNode
+  /** Return a promise to have the dialog spin this action until it settles and show its error if it fails. */
+  onClick: () => void | Promise<unknown>
+  variant?: ButtonProps["variant"]
+  disabled?: boolean
+  /** Spins this button only. `loading` on the dialog spins the primary action and locks everything. */
+  loading?: boolean
+}
+
+type ActionDialogProps = {
+  open: boolean
+  /** Called when the dialog asks to close (X, Esc, backdrop). Not called while `loading`. */
+  onClose: () => void
+  title: React.ReactNode
+  description?: React.ReactNode
+  /** Keeps the description for screen readers only. */
+  hideDescription?: boolean
+  children?: React.ReactNode
+  /** Width from tablet up (same scale as DialogContent). Default "md". */
+  size?: keyof typeof DIALOG_SIZES
+  /** Use the whole screen width minus a margin, whatever the size. */
+  fullWidth?: boolean
+  /** Fixed height (e.g. "80vh"); by default the dialog grows with its content up to 90% of the screen. */
+  height?: React.CSSProperties["height"]
+  showCloseButton?: boolean
+  /** Defaults to true when there is at least one action. */
+  showFooter?: boolean
+  primaryAction?: DialogAction
+  secondaryAction?: DialogAction
+  /** More buttons, shown between the secondary and primary actions. */
+  extraActions?: DialogAction[]
+  /**
+   * A submission is running: the dialog stays open, the primary action spins (or the action marked `loading`)
+   * and the other actions are disabled, so nothing is sent twice.
+   */
+  loading?: boolean
+  closeOnBackdrop?: boolean
+  closeOnEscape?: boolean
+  /** Shown when an async action fails without an error message of its own. */
+  errorFallback?: string
+  className?: string
+  bodyClassName?: string
+}
+
+type CloseReason = "button" | "escape" | "backdrop"
+
+/** Whether a close request is honoured: never while loading, and Esc and backdrop only when allowed. */
+function canClose(
+  reason: CloseReason,
+  { loading = false, closeOnBackdrop = true, closeOnEscape = true }: Pick<ActionDialogProps, "loading" | "closeOnBackdrop" | "closeOnEscape">
+): boolean {
+  if (loading) return false
+  if (reason === "escape") return closeOnEscape
+  if (reason === "backdrop") return closeOnBackdrop
+  return true
+}
+
+/** The footer buttons: secondary, extra, then primary (primary sits on the right and stacks on top on phones). */
+function ActionDialogFooter({
+  primaryAction,
+  secondaryAction,
+  extraActions = [],
+  loading = false,
+}: Pick<ActionDialogProps, "primaryAction" | "secondaryAction" | "extraActions" | "loading">) {
+  // while loading, the primary action spins unless another action says it is the one running
+  const spinPrimary = loading && !(secondaryAction?.loading || extraActions.some((a) => a.loading))
+  const button = (action: DialogAction, fallback: ButtonProps["variant"], key: string, isPrimary = false) => (
+    <Button
+      key={key}
+      type="button"
+      variant={action.variant ?? fallback}
+      onClick={action.onClick}
+      loading={action.loading || (isPrimary && spinPrimary)}
+      disabled={action.disabled || (loading && !action.loading && !(isPrimary && spinPrimary))}
+    >
+      {action.label}
+    </Button>
+  )
+  return (
+    <DialogFooter>
+      {secondaryAction && button(secondaryAction, "outline", "secondary")}
+      {extraActions.map((action, i) => button(action, "outline", `extra-${i}`))}
+      {primaryAction && button(primaryAction, "default", "primary", true)}
+    </DialogFooter>
+  )
+}
+
+function ActionDialog({
+  open,
+  onClose,
+  title,
+  description,
+  hideDescription = false,
+  children,
+  size = "md",
+  fullWidth = false,
+  height,
+  showCloseButton = true,
+  showFooter,
+  primaryAction,
+  secondaryAction,
+  extraActions,
+  loading = false,
+  closeOnBackdrop = true,
+  closeOnEscape = true,
+  errorFallback = "Something went wrong. Try again.",
+  className,
+  bodyClassName,
+}: ActionDialogProps) {
+  // the action that is running, by its place in the footer ("primary", "secondary" or "extra-0", …)
+  const [running, setRunning] = React.useState<string | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
+  const busy = loading || running !== null
+  const rules = { loading: busy, closeOnBackdrop, closeOnEscape }
+  const hasActions = !!(primaryAction || secondaryAction || extraActions?.length)
+  const footer = showFooter ?? hasActions
+
+  // one action at a time: a click while another runs is ignored, so nothing is sent twice
+  const wrap = (action: DialogAction | undefined, key: string): DialogAction | undefined =>
+    action && {
+      ...action,
+      loading: action.loading || running === key,
+      onClick: async () => {
+        if (busy) return
+        setError(null)
+        const result = action.onClick()
+        if (!(result instanceof Promise)) return
+        setRunning(key)
+        try {
+          await result
+        } catch (e) {
+          setError(e instanceof Error && e.message ? e.message : errorFallback)
+        } finally {
+          setRunning(null)
+        }
+      },
+    }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && canClose("button", rules) && onClose()}>
+      <DialogContent
+        size={size}
+        showCloseButton={showCloseButton}
+        // header and footer stay put; only the body scrolls, so long forms never hide the actions
+        className={cn("flex flex-col gap-0 overflow-y-hidden p-0", fullWidth && "sm:max-w-[calc(100%-2rem)]", className)}
+        style={height !== undefined ? { height } : undefined}
+        // without a description, tell Radix there is none on purpose
+        {...(description ? {} : { "aria-describedby": undefined })}
+        onEscapeKeyDown={(event) => !canClose("escape", rules) && event.preventDefault()}
+        onInteractOutside={(event) => !canClose("backdrop", rules) && event.preventDefault()}
+        aria-busy={loading || undefined}
+      >
+        <DialogHeader className={cn("px-6 pt-6 pb-4", showCloseButton && "pr-12")}>
+          <DialogTitle>{title}</DialogTitle>
+          {description && (
+            <DialogDescription className={cn("text-xs", hideDescription && "sr-only")}>{description}</DialogDescription>
+          )}
+        </DialogHeader>
+        <DialogBody className={cn("min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-4", !footer && "pb-6", bodyClassName)}>
+          {children}
+          {error && (
+            <p role="alert" className="rounded-lg border border-critical bg-critical-bg px-3 py-2 text-sm font-semibold text-critical-text">
+              {error}
+            </p>
+          )}
+        </DialogBody>
+        {footer && (
+          <div className="px-6 pt-2 pb-6">
+            <ActionDialogFooter
+              primaryAction={wrap(primaryAction, "primary")}
+              secondaryAction={wrap(secondaryAction, "secondary")}
+              extraActions={extraActions?.map((action, i) => wrap(action, `extra-${i}`)!)}
+              loading={busy}
+            />
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export {
+  ActionDialog,
   Dialog,
   DialogBody,
   DialogClose,
@@ -163,3 +353,4 @@ export {
   DialogTitle,
   DialogTrigger,
 }
+export type { ActionDialogProps, DialogAction }

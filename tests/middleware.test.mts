@@ -27,7 +27,7 @@ function run(path: string, cookies: Record<string, string> = {}) {
 
 const PROTECTED = [
   "/", "/claims", "/claims/CLM-00001", "/newClaim", "/newClaim/CLM-00001", "/patients",
-  "/settlements", "/manager-chat", "/user", "/user/abc", "/dashboard", "/unauthorized",
+  "/settlements", "/manager-chat", "/user", "/user/abc", "/dashboard", "/unauthorized", "/opd", "/opd/appointments",
 ];
 
 describe("middleware: authentication", () => {
@@ -86,10 +86,10 @@ describe("middleware: authentication", () => {
 describe("middleware: role checks (role comes from the token)", () => {
   // expected access, written out independently of ROLE_PERMISSIONS
   const allow: Record<string, string[]> = {
-    HOSPITAL: ["/", "/dashboard", "/claims", "/claims/CLM-1", "/settlements", "/patients", "/newClaim", "/newClaim/CLM-1"],
-    HOSPITAL_MANAGER: ["/", "/claims", "/claims/CLM-1", "/settlements", "/patients", "/manager-chat"],
-    ADMIN: ["/", "/dashboard", "/claims", "/claims/CLM-1", "/settlements", "/patients", "/newClaim", "/newClaim/CLM-1", "/manager-chat", "/user", "/user/abc"],
-    SUPER_ADMIN: ["/", "/dashboard", "/claims", "/claims/CLM-1", "/settlements", "/patients", "/manager-chat", "/user", "/user/abc"],
+    HOSPITAL: ["/", "/dashboard", "/claims", "/claims/CLM-1", "/settlements", "/patients", "/newClaim", "/newClaim/CLM-1", "/opd/appointments"],
+    HOSPITAL_MANAGER: ["/", "/claims", "/claims/CLM-1", "/settlements", "/patients", "/manager-chat", "/opd/appointments"],
+    ADMIN: ["/", "/dashboard", "/claims", "/claims/CLM-1", "/settlements", "/patients", "/newClaim", "/newClaim/CLM-1", "/manager-chat", "/user", "/user/abc", "/opd/appointments"],
+    SUPER_ADMIN: ["/", "/dashboard", "/claims", "/claims/CLM-1", "/settlements", "/patients", "/manager-chat", "/user", "/user/abc", "/opd/appointments"],
   };
   const deny: Record<string, string[]> = {
     HOSPITAL: ["/user", "/user/abc", "/manager-chat"],

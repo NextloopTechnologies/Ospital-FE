@@ -11,6 +11,7 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
   "/settlements": ["HOSPITAL", "SUPER_ADMIN", "ADMIN", "HOSPITAL_MANAGER"],
   "/manager-chat": ["SUPER_ADMIN", "ADMIN", "HOSPITAL_MANAGER"],
   "/patients": ["HOSPITAL", "HOSPITAL_MANAGER", "ADMIN", "SUPER_ADMIN"],
+  "/opd": ["HOSPITAL", "HOSPITAL_MANAGER", "ADMIN", "SUPER_ADMIN"],
   "/newClaim": ["HOSPITAL","ADMIN"],
   "/": ["HOSPITAL", "SUPER_ADMIN", "ADMIN", "HOSPITAL_MANAGER"],
   "/user": ["ADMIN", "SUPER_ADMIN"],
