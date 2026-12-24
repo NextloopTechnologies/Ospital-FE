@@ -5,10 +5,7 @@ import { ActionDialog } from "@/components/ui/dialog";
 import type { Patient } from "@/types/appointments";
 import { PatientRow } from "./PatientSearch";
 
-/**
- * Opens over the registration form when registered patients already have the same mobile number. The desk picks the
- * existing patient, registers a new one anyway (families often share a number), or goes back to the form.
- */
+/** Shown when registered patients already have the same mobile number. */
 export default function PossibleDuplicateDialog({
   matches,
   onUseExisting,

@@ -1,11 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ActionDialog } from "@/components/ui/dialog";
-import { BOOKED_VIA_LABEL, defaultDoctorId, doctorsIn, formatDayTitle, nextForOffer, offerProblem, patientSubline, slotRange, summarizeSession, toDateKey } from "@/lib/appointments";
+import {
+  defaultDoctorId,
+  doctorsIn,
+  formatDayTitle,
+  nextForOffer,
+  offerProblem,
+  patientSubline,
+  roomsOf,
+  slotRange,
+  summarizeSession,
+  toDateKey,
+} from "@/lib/appointments";
+import { minutesBetween } from "@/lib/schedule";
+import { BOOKED_VIA_LABEL, VIEW_OPTIONS } from "@/mocks/opdConfig";
 import { appointmentsService } from "@/services/appointments";
 import type { Appointment, AppointmentFilters, Doctor, Slot, WaitListEntry } from "@/types/appointments";
 import AddToWaitListDialog from "./AddToWaitListDialog";
@@ -20,11 +34,6 @@ import { RulesCard, SessionSummaryCard, WaitListCard } from "./SessionPanels";
 import { errorMessage, useAppointmentList, useDaySchedule, useDebounced, useDoctors, useOfferExpiry, useWaitList } from "./useAppointments";
 
 type View = "day" | "list";
-
-const VIEW_OPTIONS: { value: View; label: string }[] = [
-  { value: "day", label: "Day" },
-  { value: "list", label: "List" },
-];
 
 const NO_LIST_FILTERS: Omit<AppointmentFilters, "date"> = { doctorId: "", status: "all", patient: "" };
 
@@ -47,6 +56,7 @@ const PAGE_DESCRIPTION =
 const pageTitle = (date: string) => `Appointments · ${formatDayTitle(date)}`;
 
 export default function AppointmentsPage() {
+  const router = useRouter();
   const [view, setView] = useState<View>("day");
   // the Day view is always today; the List view has its own date filter
   const [date] = useState(() => toDateKey(new Date()));
@@ -71,12 +81,17 @@ export default function AppointmentsPage() {
   }, [doctors.data, doctorId, specialisation]);
 
   const showDay = view === "day";
-  const schedule = useDaySchedule(showDay && doctor?.session ? doctor.id : null, date, version);
-  const waitList = useWaitList(showDay && doctor?.session ? doctor.id : null, date, version);
+  const hasSession = !!doctor?.sessions.length;
+  const schedule = useDaySchedule(showDay && hasSession ? doctor.id : null, date, version);
+  const waitList = useWaitList(showDay && hasSession ? doctor.id : null, date, version);
   // the patient search waits for a pause in typing; an emptied one applies at once
   const settledPatient = useDebounced(filters.patient);
   const patient = filters.patient.trim() ? settledPatient : "";
   const list = useAppointmentList(showDay ? null : { ...filters, patient, date: listDate }, version);
+
+  const listDay = useDoctors(showDay ? null : listDate);
+  const listDoctors = listDay.status === "ready" ? listDay.data!.filter((d) => !filters.doctorId || d.id === filters.doctorId) : NO_DOCTORS;
+  const onLeave = listDoctors.filter((d) => d.onLeave);
 
   // data for another doctor or day stays on screen only while the new one loads
   const scheduleFits = schedule.data?.doctor.id === doctorId && schedule.data?.date === date;
@@ -114,7 +129,8 @@ export default function AppointmentsPage() {
     onMove: (appointment) => setDialog({ kind: "move", appointment }),
     onCancel: (appointment) => setDialog({ kind: "cancel", appointment }),
     onOffer: (time) => setDialog({ kind: "offer", time }),
-  }), []);
+    onSchedule: () => router.push(`/opd/schedule?doctor=${doctorId}`),
+  }), [router, doctorId]);
 
   const viewDoctorDay = useCallback((a: Appointment) => {
     setSpecialisation("");
@@ -188,11 +204,11 @@ export default function AppointmentsPage() {
           ) : (
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_17.5rem]">
               <div className="min-w-0">
-                {doctor?.session && schedule.status === "error" ? (
+                {hasSession && schedule.status === "error" ? (
                   <LoadError message="This doctor's day could not be loaded." onRetry={schedule.reload} />
                 ) : (
                   <DaySlotTable
-                    session={doctor ? doctor.session : undefined}
+                    doctor={doctor}
                     slots={slots}
                     loading={schedule.status === "loading" || !doctor}
                     actions={actions}
@@ -203,16 +219,16 @@ export default function AppointmentsPage() {
               <aside aria-label="Session" className="grid content-start items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1">
                 <SessionSummaryCard
                   summary={scheduleFits ? summarizeSession(slots) : null}
-                  room={doctor?.session?.room ?? null}
+                  room={doctor ? roomsOf(doctor.sessions) : null}
                   loading={schedule.status === "loading"}
                 />
                 <WaitListCard
                   entries={waitEntries}
-                  status={!doctor ? "loading" : doctor.session ? waitList.status : "ready"}
+                  status={!doctor ? "loading" : hasSession ? waitList.status : "ready"}
                   onRemove={(entry) => setDialog({ kind: "remove-wait", entry })}
                   onAdd={() => setDialog({ kind: "wait-list" })}
                   onRetry={waitList.reload}
-                  disabled={!doctor?.session}
+                  disabled={!hasSession}
                 />
                 <RulesCard />
               </aside>
@@ -236,6 +252,21 @@ export default function AppointmentsPage() {
               setFilters(NO_LIST_FILTERS);
             }}
           />
+          {listDoctors.flatMap((d) =>
+            d.sessions.map(
+              ({ id, label, start, end, moved }) =>
+                moved && (
+                  <InfoNote key={id} tone="warning">
+                    {d.name}: the {label} session is delayed by {minutesBetween(moved.fromStart, start)} minutes. It runs {start}–{end} instead of {moved.fromStart}–{moved.fromEnd}.
+                  </InfoNote>
+                ),
+            ),
+          )}
+          {onLeave.length > 0 && (
+            <InfoNote tone="warning">
+              On leave on {formatDayTitle(listDate)}: {onLeave.map((d) => d.name).join(", ")}. Nothing can be booked with them that day.
+            </InfoNote>
+          )}
           <AppointmentListView
             date={listDate}
             rows={list.data ?? NO_APPOINTMENTS}
@@ -273,8 +304,8 @@ export default function AppointmentsPage() {
         >
           <dl className="grid grid-cols-2 gap-3">
             {[
-              ["Slot", doctor?.session ? slotRange(dialog.appointment.time, doctor.session.slotMinutes) : dialog.appointment.time],
-              ["Room", doctor?.session?.room ?? "—"],
+              ["Slot", slotRange(dialog.appointment.time, slots.find((s) => s.time === dialog.appointment.time)?.minutes ?? 0)],
+              ["Room", (doctor && roomsOf(doctor.sessions)) ?? "—"],
               ["Mobile", dialog.appointment.patient.mobile],
               ["Booked via", BOOKED_VIA_LABEL[dialog.appointment.bookedVia]],
             ].map(([term, detail]) => (

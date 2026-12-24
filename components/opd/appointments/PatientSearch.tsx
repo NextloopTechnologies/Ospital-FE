@@ -12,7 +12,6 @@ import type { Patient } from "@/types/appointments";
 import { ErrorText } from "./AppointmentParts";
 import { errorMessage } from "./useAppointments";
 
-/** One patient in a list, with a Select button. */
 export function PatientRow({ patient, isSelected, onSelect }: {
   patient: Patient;
   isSelected: boolean;
@@ -39,10 +38,7 @@ export function PatientRow({ patient, isSelected, onSelect }: {
   );
 }
 
-/**
- * Search by mobile, name or patient number, then pick one result.
-
- */
+/** Search by mobile, name or patient number, then pick one result. */
 export default function PatientSearch({
   id,
   selected,

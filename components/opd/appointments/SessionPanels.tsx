@@ -4,16 +4,15 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatusChip } from "@/components/ui/status-chip";
-import { APPOINTMENT_RULES, formatMobile, offerMinutesLeft, type SessionSummary } from "@/lib/appointments";
+import { formatMobile, offerMinutesLeft, type SessionSummary } from "@/lib/appointments";
 import { cn } from "@/lib/utils";
-import type { WaitListEntry, WaitListStatus } from "@/types/appointments";
+import { APPOINTMENT_RULES, WAIT_STATUS_CHIP } from "@/mocks/opdConfig";
+import type { WaitListEntry } from "@/types/appointments";
 
-/** A titled card in the Session column. */
 function Panel({ id, title, busy, badge, className, titleClassName, children }: {
   id: string;
   title: string;
   busy?: boolean;
-  /** Shown beside the title. */
   badge?: React.ReactNode;
   className?: string;
   titleClassName?: string;
@@ -52,11 +51,6 @@ export function SessionSummaryCard({ summary, room, loading }: { summary: Sessio
     </Panel>
   );
 }
-
-const WAIT_STATUS: Record<Exclude<WaitListStatus, "offered">, { label: string; tone: "info" | "neutral" | "warning" }> = {
-  next: { label: "Next", tone: "info" },
-  waiting: { label: "Waiting", tone: "neutral" },
-};
 
 /** "Offered · 15 min left", counting down. */
 function OfferChip({ expiresAt }: { expiresAt: string }) {
@@ -116,7 +110,7 @@ function WaitListEntries({ entries, status, onRemove, onRetry }: WaitListProps) 
               {entry.status === "offered" ? (
                 <OfferChip key={entry.offerExpiresAt} expiresAt={entry.offerExpiresAt ?? ""} />
               ) : (
-                <StatusChip showIcon={false} {...WAIT_STATUS[entry.status]} />
+                <StatusChip showIcon={false} {...WAIT_STATUS_CHIP[entry.status]} />
               )}
               <Button size="sm" variant="outline" aria-label={`Remove ${entry.patient.name}`} onClick={() => onRemove(entry)}>
                 Remove

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { ActionDialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { CHANGE_REASONS, bookableTimes } from "@/lib/appointments";
+import { bookableTimes } from "@/lib/appointments";
+import { CHANGE_REASONS } from "@/mocks/opdConfig";
 import { appointmentsService } from "@/services/appointments";
 import type { Appointment } from "@/types/appointments";
 import { FORM_DIALOG, InfoNote, SelectField } from "./AppointmentParts";
@@ -16,10 +17,7 @@ const CANCEL_NOTE = "The slot is freed. If someone is on the wait list it can be
 const toOptions = (values: string[]) => values.map((value) => ({ value, label: value }));
 const REASON_OPTIONS = toOptions(CHANGE_REASONS);
 
-/**
- * Moves or cancels a booking. Both always need a reason; the dialog itself is the confirmation step, so nothing
- * changes until its main button is pressed.
- */
+/** Moves or cancels a booking; both need a reason. */
 export default function ReasonDialog({
   mode,
   appointment,

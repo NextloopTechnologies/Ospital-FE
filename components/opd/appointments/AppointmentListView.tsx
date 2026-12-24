@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableEmpty, TableRow, TableSkeletonRows } from "@/components/ui/table";
-import { APPOINTMENT_STATUS_LABEL, APPOINTMENT_STATUS_TONE, bookedViaText, formatDayTitle, isSunday, patientIdLine } from "@/lib/appointments";
+import { bookedViaText, formatDayTitle, patientIdLine } from "@/lib/appointments";
+import { APPOINTMENT_STATUS_LABEL, APPOINTMENT_STATUS_TONE } from "@/mocks/opdConfig";
 import type { Appointment, AppointmentFilters, Doctor } from "@/types/appointments";
 import { AppointmentStatusChip, DayField, LABEL_CLASS, LoadError, RowActionButtons, SelectField, TwoLineText, optionsOf, type RowAction } from "./AppointmentParts";
 
@@ -115,16 +116,13 @@ function AppointmentRow({
 }
 
 type AppointmentTableBodyProps = RowActions & {
-  /** The day the filters show, for the empty messages. */
   date: string;
   rows: Appointment[];
   doctors: Doctor[];
   loading: boolean;
-  sunday: boolean;
 };
 
-function AppointmentTableBody({ date, rows, doctors, loading, sunday, ...actions }: AppointmentTableBodyProps) {
-  if (sunday) return <TableEmpty colSpan={APPOINTMENT_COLUMNS.length}>No sessions on Sunday</TableEmpty>;
+function AppointmentTableBody({ date, rows, doctors, loading, ...actions }: AppointmentTableBodyProps) {
   if (rows.length === 0) {
     return loading ? (
       <TableSkeletonRows columns={APPOINTMENT_COLUMNS.length} rows={8} />
@@ -142,7 +140,7 @@ function AppointmentTableBody({ date, rows, doctors, loading, sunday, ...actions
   ));
 }
 
-type AppointmentListViewProps = Omit<AppointmentTableBodyProps, "loading" | "sunday"> & {
+type AppointmentListViewProps = Omit<AppointmentTableBodyProps, "loading"> & {
   status: "loading" | "ready" | "error";
   onRetry: () => void;
 };
@@ -151,8 +149,6 @@ function AppointmentListView({ status, onRetry, ...body }: AppointmentListViewPr
   if (status === "error") return <LoadError message="The appointments could not be loaded." onRetry={onRetry} />;
 
   const loading = status === "loading";
-  // OPD has no sessions on Sunday, whatever the other filters say
-  const sunday = isSunday(body.date);
 
   return (
     <div className="space-y-3">
@@ -160,11 +156,11 @@ function AppointmentListView({ status, onRetry, ...body }: AppointmentListViewPr
         <Table>
           <DataTableHeader columns={APPOINTMENT_COLUMNS} />
           <TableBody>
-            <AppointmentTableBody {...body} loading={loading} sunday={sunday} />
+            <AppointmentTableBody {...body} loading={loading} />
           </TableBody>
         </Table>
       </div>
-      {(!loading || sunday) && <p className="text-xs text-muted-foreground">{shownText(sunday ? 0 : body.rows.length)}</p>}
+      {!loading && <p className="text-xs text-muted-foreground">{shownText(body.rows.length)}</p>}
     </div>
   );
 }

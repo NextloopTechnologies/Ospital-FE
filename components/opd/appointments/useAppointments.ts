@@ -8,11 +8,8 @@ type LoadStatus = "loading" | "ready" | "error";
 
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
 
-/**
- * Loads `key`'s data and loads again whenever the key changes. While a new key loads, the last data stays on screen
- * (status "loading") so the table does not jump. `key` stands for every input the loader reads.
- */
-function useLoad<T>(key: string | null, load: (signal: AbortSignal) => Promise<T>) {
+/** Loads again when `key` changes, keeping the last data on screen meanwhile. */
+export function useLoad<T>(key: string | null, load: (signal: AbortSignal) => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
   const [status, setStatus] = useState<LoadStatus>("loading");
   const [attempt, setAttempt] = useState(0);
@@ -30,8 +27,7 @@ function useLoad<T>(key: string | null, load: (signal: AbortSignal) => Promise<T
         if (!isAbort(e)) setStatus("error");
       });
     return () => controller.abort();
-    // the loader is rebuilt every render; the key says when its inputs changed
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` says when the loader's inputs changed
   }, [key, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
@@ -49,8 +45,8 @@ export function useDebounced<T>(value: T, ms = 300): T {
 }
 
 /** `version` goes up after every change, so each view loads again. */
-export function useDoctors(date: string) {
-  return useLoad<Doctor[]>(date, (signal) => appointmentsService.getDoctors(date, { signal }));
+export function useDoctors(date: string | null) {
+  return useLoad<Doctor[]>(date, (signal) => appointmentsService.getDoctors(date!, { signal }));
 }
 
 export function useDaySchedule(doctorId: string | null, date: string, version: number) {

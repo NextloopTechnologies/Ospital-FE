@@ -1,5 +1,4 @@
 export interface TableColumn {
-  /** Unique within the table. */
   key: string;
   label: string;
   className?: string;
