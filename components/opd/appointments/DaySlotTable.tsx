@@ -4,8 +4,9 @@ import { memo } from "react";
 import DataTableHeader from "@/components/opd/common/DataTable/DataTableHeader";
 import { DAY_SLOT_COLUMNS } from "@/components/opd/config/tableColumns";
 import { Table, TableBody, TableCell, TableRow, TableSkeletonRows } from "@/components/ui/table";
-import { BOOKED_VIA_LABEL, REMINDER_LABEL, SLOT_STATUS_LABEL, patientSubline, slotRange, slotTone } from "@/lib/appointments";
-import type { Appointment, DoctorSession, Slot } from "@/types/appointments";
+import { patientSubline, slotRange, slotTone } from "@/lib/appointments";
+import { BOOKED_VIA_LABEL, REMINDER_LABEL, SLOT_STATUS_LABEL } from "@/mocks/opdConfig";
+import type { Appointment, Doctor, Slot } from "@/types/appointments";
 import { AppointmentStatusChip, InfoNote, RowActionButtons, TwoLineText, type RowAction } from "./AppointmentParts";
 
 export type SlotActions = {
@@ -16,12 +17,14 @@ export type SlotActions = {
   onMove: (appointment: Appointment) => void;
   onCancel: (appointment: Appointment) => void;
   onOffer: (time: string) => void;
+  /** Opens the doctor's schedule, where blocked time is changed. */
+  onSchedule: () => void;
 };
 
-/** What the Patient cell says for each kind of slot. */
 function slotPatient(slot: Slot): { title: string; detail: string } {
   if (slot.appointment) return { title: slot.appointment.patient.name, detail: patientSubline(slot.appointment) };
   if (slot.status === "blocked") return { title: "Blocked by doctor", detail: slot.blockReason ?? "" };
+  if (slot.full) return { title: "Session full", detail: "Maximum bookings reached" };
   if (slot.keptForWalkIns) return { title: "Kept for walk-ins", detail: "Walk-in share" };
   if (slot.freedBy) {
     const how = slot.freedBy.cancelledBy === "reply" ? "cancelled by reply" : "cancelled at desk";
@@ -34,7 +37,7 @@ function slotActions(slot: Slot, actions: SlotActions): RowAction[] {
   const { status, time, appointment, freedBy, keptForWalkIns } = slot;
   if (status === "arrived") return [{ label: "Queue", title: "The OPD Queue screen is not available yet" }];
   if (status === "offered") return [{ label: "Offer to wait list", title: `Already offered to ${slot.offeredTo}` }];
-  if (status === "blocked") return [{ label: "Schedule", title: "Blocks are changed in the doctor's schedule" }];
+  if (status === "blocked") return [{ label: "Schedule", title: "Change blocked time in the doctor's schedule", onClick: actions.onSchedule }];
   if (status === "booked" && appointment) {
     return [
       appointment.patient.patientId
@@ -45,24 +48,24 @@ function slotActions(slot: Slot, actions: SlotActions): RowAction[] {
       { label: "Cancel", onClick: () => actions.onCancel(appointment) },
     ];
   }
+  if (slot.full) return [{ label: "Walk-in", title: "This session has reached its maximum bookings" }];
   const walkIn: RowAction = { label: "Walk-in", onClick: () => actions.onWalkIn(time) };
   return freedBy && !keptForWalkIns ? [{ label: "Offer to wait list", onClick: () => actions.onOffer(time) }, walkIn] : [walkIn];
 }
 
 type DaySlotTableProps = {
-  /** The selected doctor's session; null when they are on leave, undefined until a doctor is chosen. */
-  session: DoctorSession | null | undefined;
+  doctor: Doctor | null;
   slots: Slot[];
   loading: boolean;
   actions: SlotActions;
 };
 
-function DaySlotRows({ session, slots, loading, actions }: DaySlotTableProps) {
-  if (session === null) {
+function DaySlotRows({ doctor, slots, loading, actions }: DaySlotTableProps) {
+  if (doctor?.sessions.length === 0) {
     return (
       <TableRow className="hover:bg-transparent">
         <TableCell colSpan={DAY_SLOT_COLUMNS.length} className="py-8 text-center font-semibold text-warning-text">
-          Leave: all slots hidden from booking
+          {doctor.onLeave ? "Leave: all slots hidden from booking" : "No OPD session on this day"}
         </TableCell>
       </TableRow>
     );
@@ -70,7 +73,7 @@ function DaySlotRows({ session, slots, loading, actions }: DaySlotTableProps) {
   if (loading && slots.length === 0) return <TableSkeletonRows columns={DAY_SLOT_COLUMNS.length} rows={8} />;
   return slots.map((slot) => (
     <TableRow key={slot.time}>
-      <TableCell className="pl-4 font-semibold whitespace-nowrap">{session ? slotRange(slot.time, session.slotMinutes) : slot.time}</TableCell>
+      <TableCell className="pl-4 font-semibold whitespace-nowrap">{slotRange(slot.time, slot.minutes)}</TableCell>
       <TableCell className="min-w-40 whitespace-normal">
         <TwoLineText {...slotPatient(slot)} />
       </TableCell>
@@ -86,20 +89,19 @@ function DaySlotRows({ session, slots, loading, actions }: DaySlotTableProps) {
   ));
 }
 
-/**
- * The selected doctor's day, one row per slot. A doctor on leave gets one row saying so, and a session moved on the
- * day gets a banner above the table.
- */
+/** The selected doctor's day, one row per slot. */
 function DaySlotTable(props: DaySlotTableProps) {
-  const { session, loading } = props;
-  const moved = session?.moved;
+  const { doctor, slots, loading } = props;
   return (
     <div className="flex flex-col gap-3">
-      {session && moved && (
-        <InfoNote tone="warning">
-          Session moved: {moved.reason.toLowerCase()}. Today it runs {session.start}–{session.end} instead of {moved.fromStart}–
-          {moved.fromEnd}, and booked patients were told the new times.
-        </InfoNote>
+      {doctor?.sessions.map(
+        ({ id, start, end, moved }) =>
+          moved && (
+            <InfoNote key={id} tone="warning">
+              Session moved: {moved.reason.toLowerCase()}. Today it runs {start}–{end} instead of {moved.fromStart}–{moved.fromEnd}
+              {slots.some((s) => s.sessionId === id && s.appointment?.delayNotice) && ", and booked patients were told the new times"}.
+            </InfoNote>
+          ),
       )}
       <div className="overflow-hidden rounded-xl border bg-card shadow-card" aria-busy={loading || undefined}>
         <Table>

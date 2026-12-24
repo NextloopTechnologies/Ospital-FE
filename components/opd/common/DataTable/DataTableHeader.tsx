@@ -5,7 +5,6 @@ import type { TableColumn } from "./types";
 
 const ALIGN_CLASS = { left: "text-left", center: "text-center", right: "text-right" } as const;
 
-/** The header row of an OPD table, one cell per column. */
 export default function DataTableHeader({ columns }: { columns: readonly TableColumn[] }) {
   return (
     <TableHeader>

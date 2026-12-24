@@ -31,7 +31,10 @@ const NAV_ENTRIES = [
     path: "/opd",
     icon: claim,
     activeIcon: claimActive,
-    children: [{ label: "Appointments", path: "/opd/appointments" }],
+    children: [
+      { label: "Appointments", path: "/opd/appointments" },
+      { label: "Doctor schedules", path: "/opd/schedule" },
+    ],
     roles: ["HOSPITAL", "HOSPITAL_MANAGER", "SUPER_ADMIN", "ADMIN"],
   },
   { label: "Patients", path: "/patients", icon: patient, activeIcon: patientActive, roles: ["HOSPITAL", "HOSPITAL_MANAGER", "SUPER_ADMIN", "ADMIN"] },

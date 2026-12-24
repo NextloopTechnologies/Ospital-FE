@@ -1,25 +1,27 @@
-// MOCK implementation of the Appointments service. Everything is kept in memory (gone on reload).
-// Today is the demo day: bookings in every state and a wait list for Dr. Meera Joshi. Other days start empty.
-// Wait-list offers run on the clock: an offer that has run out moves on the next time the day is read.
+// Mock Appointments service, kept in memory; it also holds the schedules for services/schedule.mock.ts.
 import {
-  OFFER_MINUTES,
   buildDaySlots,
   duplicateBooking,
   filterAppointments,
   fromDateKey,
   isPastDay,
-  isSunday,
   nextForOffer,
   normalizeMobile,
   offerProblem,
+  sessionTimes,
+  shiftTime,
   slotProblem,
   toDateKey,
   validateHold,
   validateRegistration,
 } from "@/lib/appointments";
-import { DEMO_DOCTORS, DEMO_LATE, DEMO_LAYOUTS, DEMO_LEAVE, buildDemoAppointments, buildDemoPatients, buildDemoWaitList, buildNearbyAppointments } from "@/mocks/appointments";
+import { blocksOn, leaveOn, sessionAt, sessionsOn } from "@/lib/schedule";
+import { OFFER_MINUTES } from "@/mocks/opdConfig";
+import { DEMO_DOCTORS, buildDemoAppointments, buildDemoPatients, buildDemoWaitList, buildNearbyAppointments } from "@/mocks/appointments";
+import { buildDemoSchedules } from "@/mocks/schedules";
 import type { AppointmentsOptions, AppointmentsService } from "@/services/appointments";
 import type { Appointment, BookingRequest, Doctor, Patient, PatientRegistration, Slot, WaitListEntry } from "@/types/appointments";
+import type { DoctorSchedule } from "@/types/schedule";
 
 const DELAY_MS = 300;
 
@@ -31,6 +33,7 @@ let demoDay = toDateKey(new Date());
 let patients: Patient[] = [];
 let appointments: Appointment[] = [];
 let waitList: QueueEntry[] = [];
+let schedules: DoctorSchedule[] = [];
 let seeded = new Set<string>();
 let counter = 0;
 
@@ -41,6 +44,7 @@ export function resetMockAppointments(day = toDateKey(new Date()), delay = DELAY
   patients = buildDemoPatients();
   appointments = [];
   waitList = [];
+  schedules = buildDemoSchedules(day, [workingDay(day, -1), workingDay(day, 1)]);
   seeded = new Set();
   counter = 0;
 }
@@ -59,6 +63,8 @@ const wait = (ms: number, signal?: AbortSignal) =>
       { once: true },
     );
   });
+
+export const mockWait = (signal?: AbortSignal) => wait(delayMs, signal);
 
 /** The working day (Monday to Saturday) `step` days from `date`, skipping Sundays. */
 function workingDay(date: string, step: 1 | -1) {
@@ -79,15 +85,10 @@ function seed(date: string) {
   waitList.push(...buildDemoWaitList(date, patients));
 }
 
-// on the demo day one doctor is on leave and one doctor's session has moved
 const doctorsOn = (date: string): Doctor[] =>
   DEMO_DOCTORS.map((d) => {
-    if (date !== demoDay || !d.session) return d;
-    if (DEMO_LEAVE[d.id]) return { ...d, session: null };
-    const late = DEMO_LATE[d.id];
-    if (!late) return d;
-    const { start, end, reason } = late;
-    return { ...d, session: { ...d.session, start, end, moved: { fromStart: d.session.start, fromEnd: d.session.end, reason } } };
+    const schedule = scheduleOf(d.id);
+    return { ...d, sessions: sessionsOn(schedule, date), onLeave: leaveOn(schedule, date) !== null };
   });
 
 function doctorOn(doctorId: string, date: string): Doctor {
@@ -96,16 +97,46 @@ function doctorOn(doctorId: string, date: string): Doctor {
   return doctor;
 }
 
-function slotsFor(doctorId: string, date: string) {
+/** The doctor's slots on `date`; pass a changed schedule to see what it would give. */
+export function slotsFor(doctorId: string, date: string, schedule = scheduleOf(doctorId)) {
   seed(date);
-  const doctor = doctorOn(doctorId, date);
-  const layout = DEMO_LAYOUTS[doctorId] ?? { blocks: [], walkInTimes: [] };
   settleOffers(doctorId, date);
   const queue = queueOf(doctorId, date);
-  return buildDaySlots(doctor.session, layout, appointments.filter((a) => a.doctorId === doctorId && a.date === date)).map((slot): Slot => {
-    const offer = queue.find((w) => w.offeredTime === slot.time);
+  const booked = appointments.filter((a) => a.doctorId === doctorId && a.date === date);
+  return buildDaySlots(sessionsOn(schedule, date), blocksOn(schedule, date), booked).map((slot): Slot => {
+    const offer = slot.status === "open" && queue.find((w) => w.offeredTime === slot.time);
     return offer ? { ...slot, status: "offered", offeredTo: offer.patient.name } : slot;
   });
+}
+
+export function scheduleOf(doctorId: string): DoctorSchedule {
+  const schedule = schedules.find((s) => s.doctorId === doctorId);
+  if (!schedule) throw new Error("This doctor was not found.");
+  return schedule;
+}
+
+/** The stored bookings themselves, not copies, so the schedule mock can move them. */
+export function bookingsOf(doctorId: string): Appointment[] {
+  seed(demoDay);
+  seed(workingDay(demoDay, 1));
+  return appointments.filter((a) => a.doctorId === doctorId);
+}
+
+/** Replaces the schedule. An offer for a slot that is gone is withdrawn. */
+export function saveSchedule(next: DoctorSchedule) {
+  schedules = schedules.map((s) => (s.doctorId === next.doctorId ? next : s));
+  for (const w of waitList) {
+    if (w.doctorId === next.doctorId && w.offeredTime && !sessionAt(next, w.date, w.offeredTime)) endOffer(w);
+  }
+}
+
+/** Keeps wait-list offers on their slots when a session moves by `minutes`. */
+export function shiftOffers(doctorId: string, date: string, times: string[], minutes: number) {
+  const moved = (time: string) => (times.includes(time) ? shiftTime(time, minutes) : time);
+  for (const w of queueOf(doctorId, date)) {
+    if (w.offeredTime) w.offeredTime = moved(w.offeredTime);
+    w.lapsedTimes = w.lapsedTimes.map(moved);
+  }
 }
 
 const queueOf = (doctorId: string, date: string) => waitList.filter((w) => w.doctorId === doctorId && w.date === date);
@@ -142,18 +173,21 @@ function appointmentOf(id: string): Appointment {
   return appointment;
 }
 
-const today = () => toDateKey(new Date());
+export const today = () => toDateKey(new Date());
 
 function checkSlot(doctorId: string, date: string, time: string, walkIn = false) {
   if (isPastDay(date, today())) throw new Error("Bookings can only be made for today or a later day.");
   const doctor = doctorOn(doctorId, date);
-  if (!doctor.session) throw new Error(`${doctor.name} is on leave on this day.`);
+  if (doctor.sessions.length === 0) throw new Error(`${doctor.name} ${doctor.onLeave ? "is on leave" : "has no session"} on this day.`);
   const problem = slotProblem(slotsFor(doctorId, date), time, walkIn);
   if (problem) throw new Error(problem);
 }
 
-function checkDuplicate(patientId: string, doctorId: string, date: string, exceptId?: string) {
-  const existing = duplicateBooking(appointments, patientId, doctorId, date, exceptId);
+/** One active booking per patient per doctor per session: refuses a second one in the session that has `time`. */
+function checkDuplicate(patientId: string, doctorId: string, date: string, time: string, exceptId?: string) {
+  const session = sessionAt(scheduleOf(doctorId), date, time);
+  const inSession = session ? appointments.filter((a) => sessionTimes(session).includes(a.time)) : [];
+  const existing = duplicateBooking(inSession, patientId, doctorId, date, exceptId);
   if (existing) throw new Error(`This patient already has the ${existing.time} booking with this doctor today.`);
 }
 
@@ -233,7 +267,6 @@ export const mockAppointmentsService: AppointmentsService = {
 
   async listAppointments(filters, options?: AppointmentsOptions) {
     await wait(delayMs, options?.signal);
-    if (isSunday(filters.date)) return []; // no OPD sessions on Sunday
     seed(filters.date);
     const name = (id: string) => DEMO_DOCTORS.find((d) => d.id === id)?.name ?? "";
     return structuredClone(filterAppointments(appointments, filters, name));
@@ -266,7 +299,7 @@ export const mockAppointmentsService: AppointmentsService = {
     checkSlot(request.doctorId, request.date, request.time, request.walkIn);
     if ("patientId" in request.patient) {
       const p = registeredPatient(request.patient.patientId);
-      checkDuplicate(p.id, request.doctorId, request.date);
+      checkDuplicate(p.id, request.doctorId, request.date, request.time);
       return addAppointment(request, appointmentPatient(p));
     }
     const { name, mobile } = request.patient;
@@ -293,7 +326,7 @@ export const mockAppointmentsService: AppointmentsService = {
     await wait(delayMs);
     const appointment = unregisteredBooking(appointmentId);
     const p = registeredPatient(patientId);
-    checkDuplicate(p.id, appointment.doctorId, appointment.date);
+    checkDuplicate(p.id, appointment.doctorId, appointment.date, appointment.time);
     appointment.patient = appointmentPatient(p);
     return structuredClone(appointment);
   },
@@ -313,6 +346,7 @@ export const mockAppointmentsService: AppointmentsService = {
     const appointment = appointmentOf(appointmentId);
     if (appointment.status !== "booked") throw new Error("Only a booking that has not arrived can be moved.");
     checkSlot(appointment.doctorId, appointment.date, newTime);
+    if (appointment.patient.patientId) checkDuplicate(appointment.patient.patientId, appointment.doctorId, appointment.date, newTime, appointment.id);
     appointment.time = newTime;
     appointment.reminder = "none";
     return structuredClone(appointment);
@@ -365,7 +399,7 @@ export const mockAppointmentsService: AppointmentsService = {
     await wait(delayMs);
     const slot = slotsFor(doctorId, date).find((s) => s.time === time);
     if (slot?.status === "offered") throw new Error(`The ${time} slot is already offered to ${slot.offeredTo}.`);
-    if (slot?.status !== "open" || !slot.freedBy || slot.keptForWalkIns) throw new Error(`The ${time} slot can no longer be offered.`);
+    if (slot?.status !== "open" || !slot.freedBy || slot.keptForWalkIns || slot.full) throw new Error(`The ${time} slot can no longer be offered.`);
     const queue = queueOf(doctorId, date);
     const next = nextForOffer(queue, time);
     if (!next) throw new Error(offerProblem(queue, time)!);

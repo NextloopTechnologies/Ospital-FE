@@ -4,20 +4,16 @@ import { useState } from "react";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ActionDialog, type DialogAction } from "@/components/ui/dialog";
-import { bookableTimes, formatDayTitle, suggestVisitType, validateHold, type FieldErrors } from "@/lib/appointments";
+import { bookableTimes, formatDayTitle, sessionTimes, suggestVisitType, validateHold, type FieldErrors } from "@/lib/appointments";
+import { VISIT_OPTIONS } from "@/mocks/opdConfig";
 import { appointmentsService } from "@/services/appointments";
-import type { Appointment, BookingRequest, Doctor, Patient, PatientRegistration, VisitType } from "@/types/appointments";
+import type { Appointment, BookingRequest, Doctor, DoctorSession, Patient, PatientRegistration, VisitType } from "@/types/appointments";
 import { AutoBadge, COMPACT_FORM_DIALOG, ErrorText, InfoNote, LABEL_CLASS, Segmented, SelectField, SimpleSelect, SlotPicker } from "./AppointmentParts";
 import PatientSearch from "./PatientSearch";
 import RegisterPatientDialog from "./RegisterPatientDialog";
 import { errorMessage, useDaySchedule } from "./useAppointments";
 
 type Tab = "registered" | "new";
-
-const VISIT_OPTIONS: { value: VisitType; label: string }[] = [
-  { value: "new", label: "New" },
-  { value: "follow-up", label: "Follow-up" },
-];
 
 const REMINDER_NOTE = "Confirmation now; reminders 24 hours and 2 hours before. The patient can reply to confirm or cancel.";
 const WALK_IN_NOTE = "The patient is at the desk, so the booking starts as arrived.";
@@ -26,12 +22,14 @@ const HOLD_HELP = "Only name and mobile are held. Full registration happens at c
 const SAVE_FAILED = "The booking could not be saved. Try again.";
 const NO_MATCH_HELP = "Not a patient yet? Switch to “Not registered yet”.";
 
-const doctorSessionLabel = (d: Doctor) => `${d.name} · ${d.department} · ${d.session?.label ?? "on leave"}`;
+type SessionChoice = { key: string; doctor: Doctor; session: DoctorSession };
 
-/**
- * Books a slot (Book a slot) or adds a walk-in. The patient is a registered one, or a new one who is registered in
- * a second step. Walk-ins may use the slots kept for walk-ins and start as arrived.
- */
+const sessionChoices = (doctors: Doctor[]): SessionChoice[] =>
+  doctors.flatMap((doctor) => doctor.sessions.map((session) => ({ key: `${doctor.id}|${session.id}`, doctor, session })));
+
+const doctorSessionLabel = ({ doctor, session }: SessionChoice) => `${doctor.name} · ${doctor.department} · ${session.label}`;
+
+/** Books a slot or adds a walk-in, for a registered patient or a new one. */
 export default function BookSlotDialog({
   walkIn = false,
   doctors,
@@ -51,10 +49,14 @@ export default function BookSlotDialog({
   onClose: () => void;
   onBooked: (message: string) => void;
 }) {
-  const available = doctors.filter((d) => d.session);
-  const [doctorId, setDoctorId] = useState(
-    available.some((d) => d.id === initialDoctorId) ? initialDoctorId! : (available[0]?.id ?? ""),
-  );
+  const choices = sessionChoices(doctors);
+  const [choiceKey, setChoiceKey] = useState(() => {
+    const wanted = choices.find((c) => c.doctor.id === initialDoctorId && (!initialTime || sessionTimes(c.session).includes(initialTime)));
+    return (wanted ?? choices[0])?.key ?? "";
+  });
+  const choice = choices.find((c) => c.key === choiceKey);
+  const doctor = choice?.doctor;
+  const doctorId = doctor?.id ?? "";
   const [tab, setTab] = useState<Tab>("registered");
   const [step, setStep] = useState<"book" | "register">("book");
   const [patient, setPatient] = useState<Patient | null>(null);
@@ -65,16 +67,15 @@ export default function BookSlotDialog({
   const [errors, setErrors] = useState<FieldErrors<"name" | "mobile" | "patient" | "time" | "booking">>({});
 
   const schedule = useDaySchedule(doctorId || null, date, version);
-  const slots = schedule.data?.doctor.id === doctorId ? schedule.data.slots : [];
+  const slots = schedule.data?.doctor.id === doctorId ? schedule.data.slots.filter((s) => s.sessionId === choice?.session.id) : [];
   const times = bookableTimes(slots, walkIn);
   // a picked slot that someone else has taken since no longer counts
   const time = schedule.status === "ready" && !times.includes(pickedTime) ? "" : pickedTime;
-  const doctor = doctors.find((d) => d.id === doctorId);
   const autoVisit = tab === "registered" ? suggestVisitType(patient, doctorId) : "new";
   const visitType = visitOverride ?? autoVisit;
 
-  const changeDoctor = (id: string) => {
-    setDoctorId(id);
+  const changeSession = (key: string) => {
+    setChoiceKey(key);
     setPickedTime("");
     setVisitOverride(null);
     setErrors((e) => ({ ...e, time: undefined, booking: undefined }));
@@ -85,7 +86,6 @@ export default function BookSlotDialog({
 
   const request = (): Omit<BookingRequest, "patient" | "bookedVia"> => ({ doctorId, date, time: pickedTime, visitType, walkIn });
 
-  /** Saves the booking and returns the success message. */
   const saveBooking = async (work: Promise<Appointment>) => {
     try {
       const appointment = await work;
@@ -221,9 +221,9 @@ export default function BookSlotDialog({
           label="Doctor and session"
           id="book-doctor"
           labelClassName={LABEL_CLASS}
-          value={doctorId}
-          onChange={changeDoctor}
-          options={available.map((d) => ({ value: d.id, label: doctorSessionLabel(d) }))}
+          value={choiceKey}
+          onChange={changeSession}
+          options={choices.map((c) => ({ value: c.key, label: doctorSessionLabel(c) }))}
           placeholder="Choose a doctor"
         />
         <div className="flex flex-col gap-1.5">

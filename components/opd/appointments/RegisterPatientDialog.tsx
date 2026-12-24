@@ -5,14 +5,8 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ActionDialog } from "@/components/ui/dialog";
-import {
-  PAYER_LABEL,
-  GENDER_LABEL,
-  emptyRegistration,
-  validateRegistration,
-  type FieldErrors,
-  type RegistrationField,
-} from "@/lib/appointments";
+import { emptyRegistration, validateRegistration, type FieldErrors, type RegistrationField } from "@/lib/appointments";
+import { GENDER_LABEL, PAYER_LABEL } from "@/mocks/opdConfig";
 import { appointmentsService } from "@/services/appointments";
 import type { Patient, PatientRegistration } from "@/types/appointments";
 import { ErrorText, InfoNote, LARGE_FORM_DIALOG, SelectField, optionsOf } from "./AppointmentParts";
@@ -24,12 +18,7 @@ const PAYER_OPTIONS = optionsOf(PAYER_LABEL);
 /** The error summary lists the problems in the order of the form. */
 const FIELD_ORDER: RegistrationField[] = ["name", "sex", "age", "mobile", "allergies", "privacyNoticeShown"];
 
-/**
- * The OPD registration form in a dialog, used to register and book a new patient and to complete the registration
- * of a booking that holds only a name and mobile. It validates the fields and checks for a possible duplicate;
- * `onSave` (or `onUseExisting`, for a patient found by that check) does the saving and returns the success message,
- * or throws with the reason it failed.
- */
+/** OPD registration form; `onSave` returns the success message or throws the reason it failed. */
 export default function RegisterPatientDialog({
   title,
   note,

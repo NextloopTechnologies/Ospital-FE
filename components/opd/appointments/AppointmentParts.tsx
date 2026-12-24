@@ -16,10 +16,8 @@ const Calendar = dynamic(() => import("@/components/ui/calendar").then((m) => m.
   loading: () => <div role="status" aria-label="Loading calendar" className="h-72 w-64" />,
 });
 
-/** The small muted label of the filter and booking fields. */
 export const LABEL_CLASS = "text-xs font-normal text-muted-foreground";
 
-/** Select options from a value-to-label map, in the map's order. */
 export const optionsOf = <T extends string>(labels: Record<T, string>) =>
   (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
 
@@ -98,7 +96,6 @@ export function InfoNote({
   );
 }
 
-/** A table cell's main line with a smaller detail under it. */
 export const TwoLineText = ({ title, detail }: { title: string; detail?: string }) => (
   <>
     <span className="block font-semibold text-foreground">{title}</span>
@@ -114,7 +111,6 @@ export const AppointmentStatusChip = ({ status, tone, label }: { status: string;
 /** `title` is the tooltip; without `onClick` the button is disabled and `title` says why. */
 export type RowAction = { label: string; onClick?: () => void; title?: string; ariaLabel?: string };
 
-/** The buttons in a table row's Action cell. */
 export const RowActionButtons = ({ actions }: { actions: RowAction[] }) => (
   <div className="flex flex-wrap gap-2">
     {actions.map(({ label, onClick, title, ariaLabel }) => (
@@ -185,32 +181,46 @@ export function SlotPicker({
   );
 }
 
-/**
- * Size of the OPD form dialogs: wider than the default and at least this tall, so a form has room and the dialog
- * does not jump in height as the form changes. The minimum never exceeds 90% of the screen height (a min-height
- * would otherwise beat the dialog's max-height and run off the screen); the body scrolls past that.
- */
+/** OPD form dialog size; the min height is capped at 90% of the screen so it cannot run off it. */
 export const FORM_DIALOG = { size: "lg", className: "sm:min-h-[min(34rem,90vh)]" } as const;
 export const LARGE_FORM_DIALOG = { size: "xl", className: "sm:min-h-[min(36rem,90vh)]" } as const;
 /** The Book and Walk-in dialog: 576px wide, as tall as its content, 20px between sections. */
 export const COMPACT_FORM_DIALOG = { size: "md", className: "sm:max-w-xl", bodyClassName: "gap-5 pt-2" } as const;
 
-/** A date shown as "Mon 14 Dec 2026" that opens a calendar. */
-export function DayField({ id, value, onChange, className }: { id?: string; value: string; onChange: (date: string) => void; className?: string }) {
+/** A date that opens a calendar, shown as "Mon 14 Dec 2026" unless `format` says otherwise. */
+export function DayField({ id, value, onChange, className, format = formatDayTitle, placeholder, error = false, disabled }: {
+  id?: string;
+  value: string;
+  onChange: (date: string) => void;
+  className?: string;
+  format?: (date: string) => string;
+  /** Shown while `value` is empty. */
+  placeholder?: string;
+  error?: boolean;
+  disabled?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button id={id} type="button" variant="outline" className={cn("justify-between font-normal", className)}>
-          {formatDayTitle(value)}
+        <Button
+          id={id}
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          aria-invalid={error || undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={cn("justify-between font-normal", error && "border-critical", className)}
+        >
+          {value ? format(value) : <span className="text-xs text-muted-foreground">{placeholder}</span>}
           <CalendarIcon className="text-muted-foreground" aria-hidden="true" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"
-          selected={fromDateKey(value)}
-          defaultMonth={fromDateKey(value)}
+          selected={value ? fromDateKey(value) : undefined}
+          defaultMonth={value ? fromDateKey(value) : undefined}
           onSelect={(date) => {
             if (!date) return;
             onChange(toDateKey(date));
@@ -235,7 +245,6 @@ type SimpleSelectProps<T extends string> = {
 
 const ALL = "all"; // Radix does not allow an empty option value
 
-/** A Radix select for plain string options. */
 export function SimpleSelect<T extends string>({ id, value, onChange, options, allLabel, placeholder, invalid }: SimpleSelectProps<T>) {
   const items = allLabel ? [{ value: ALL, label: allLabel }, ...options] : options;
   return (
@@ -264,7 +273,6 @@ type SelectFieldProps<T extends string> = Omit<SimpleSelectProps<T>, "invalid"> 
   error?: string;
 };
 
-/** A labelled `SimpleSelect` with its error message. */
 export const SelectField = <T extends string>({ label, labelClassName, required, error, ...select }: SelectFieldProps<T>) => (
   <Field label={label} id={select.id} labelClassName={labelClassName} required={required} requiredMark="asterisk" error={error} injectProps={false}>
     <SimpleSelect {...select} invalid={!!error} />

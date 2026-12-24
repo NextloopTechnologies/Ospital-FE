@@ -1,27 +1,32 @@
 // OPD Appointments. Dates are "YYYY-MM-DD" (local day) and times are "HH:mm" (24 h).
+import type { NotifyChannel } from "@/types/schedule";
 
 export type Doctor = {
   id: string;
   name: string;
-  /** The doctor's specialisation, e.g. "Orthopaedics". */
   department: string;
   /** Conditions the doctor sees, shown to help the desk pick the right doctor. */
   treats: string[];
-  /** Today's OPD session. Null when the doctor is on leave that day. */
-  session: DoctorSession | null;
+  /** That day's OPD sessions from the doctor's schedule, earliest first. Empty on leave and on days without OPD. */
+  sessions: DoctorSession[];
+  onLeave: boolean;
 };
 
 export type DoctorSession = {
+  id: string;
   label: "morning" | "afternoon" | "evening";
   start: string;
   end: string;
   slotMinutes: number;
   room: string;
+  /** No more patients than this, however many slots there are. */
+  maxBookings: number;
+  /** How many slots, the last ones of the session, are kept for walk-ins. */
+  walkInSlots: number;
   /** Set when the session was moved on the day, e.g. because the doctor is running late. */
   moved?: { fromStart: string; fromEnd: string; reason: string };
 };
 
-/** What a slot in the Day view is. Cancelled bookings free their slot, so the slot is open again. */
 /** Offered: a cancelled slot held for a wait-list patient while their offer runs. */
 export type SlotStatus = "open" | "offered" | "booked" | "arrived" | "blocked";
 
@@ -54,6 +59,8 @@ export type Appointment = {
   visitType: VisitType;
   bookedVia: BookedVia;
   reminder: ReminderState;
+  /** The last message about a moved session: the new time and how it was sent. */
+  delayNotice?: { time: string; channel: NotifyChannel };
   status: AppointmentStatus;
   cancelledBy?: CancelledBy;
   cancelReason?: string;
@@ -61,16 +68,18 @@ export type Appointment = {
 
 export type Slot = {
   time: string;
+  minutes: number;
+  sessionId: string;
   status: SlotStatus;
   /** Open slot held back for walk-ins; it is not offered for booking ahead. */
   keptForWalkIns?: boolean;
+  /** Open, but the session has reached its maximum bookings. */
+  full?: boolean;
   /** Why a blocked slot is blocked, e.g. "Ward round". */
   blockReason?: string;
-  /** The booking in a booked or arrived slot. */
   appointment?: Appointment;
   /** An open slot freed by a cancellation; it can be offered to the wait list. */
   freedBy?: Appointment;
-  /** Who an offered slot is offered to. */
   offeredTo?: string;
 };
 

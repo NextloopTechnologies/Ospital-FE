@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { defaultDoctorId, doctorsIn, sessionTimeLine, specialisationsOf } from "@/lib/appointments";
@@ -7,10 +8,7 @@ import { cn } from "@/lib/utils";
 import type { Doctor } from "@/types/appointments";
 import { LABEL_CLASS, SelectField } from "./AppointmentParts";
 
-/**
- * Find a doctor: pick the doctor whose day is shown below, from the dropdown or one card per doctor, narrowed by
- * specialisation. The page keeps the selection and filter so the slots below always belong to a doctor shown here.
- */
+/** Picks the doctor whose day is shown, by dropdown or card, filtered by specialisation. */
 export default function DoctorSelector({
   doctors,
   specialisation,
@@ -70,7 +68,6 @@ export default function DoctorSelector({
         <div role="group" aria-label="Doctors" className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2 xl:grid-cols-4">
           {shown.map((doctor) => {
             const isSelected = doctor.id === selected?.id;
-            const moved = doctor.session?.moved;
             return (
               <button
                 key={doctor.id}
@@ -84,14 +81,19 @@ export default function DoctorSelector({
               >
                 <span className="text-sm font-semibold text-foreground">{doctor.name}</span>
                 <span className="text-xs text-muted-foreground">{doctor.department}</span>
-                <span className={cn("text-xs font-semibold", doctor.session ? "text-foreground" : "text-warning-text")}>
-                  {sessionTimeLine(doctor.session)}
-                </span>
-                {moved && (
-                  <span className="text-xs text-warning-text">
-                    Moved from {moved.fromStart}–{moved.fromEnd} · {moved.reason.toLowerCase()}
-                  </span>
+                {doctor.sessions.length === 0 && (
+                  <span className="text-xs font-semibold text-warning-text">{doctor.onLeave ? "On leave today" : "No session today"}</span>
                 )}
+                {doctor.sessions.map((session) => (
+                  <Fragment key={session.id}>
+                    <span className="text-xs font-semibold text-foreground">{sessionTimeLine(session)}</span>
+                    {session.moved && (
+                      <span className="text-xs text-warning-text">
+                        Moved from {session.moved.fromStart}–{session.moved.fromEnd} · {session.moved.reason.toLowerCase()}
+                      </span>
+                    )}
+                  </Fragment>
+                ))}
                 <span className="line-clamp-2 text-xs text-muted-foreground">Treats {doctor.treats.join(", ")}</span>
               </button>
             );

@@ -1,53 +1,33 @@
-// Demo data for the OPD Appointments page (mock service only). The demo day has bookings in every state;
-// other days have the same sessions with nothing booked yet.
+// Demo data for OPD Appointments (mock service only).
 import type { Appointment, Doctor, Patient, WaitListEntry } from "@/types/appointments";
-import type { SessionLayout } from "@/lib/appointments";
 
-export const DEMO_DOCTORS: Doctor[] = [
+/** Their sessions come from their schedules (mocks/schedules.ts). */
+export const DEMO_DOCTORS: Omit<Doctor, "sessions" | "onLeave">[] = [
   {
     id: "doc-meera",
     name: "Dr. Meera Joshi",
     department: "Orthopaedics",
     treats: ["fracture", "joint pain", "knee pain", "back pain", "sprain", "arthritis", "bone injury", "shoulder pain"],
-    session: { label: "morning", start: "10:00", end: "13:00", slotMinutes: 10, room: "4" },
   },
   {
     id: "doc-sneha",
     name: "Dr. Sneha Deshpande",
     department: "Medicine",
     treats: ["fever", "diabetes", "blood pressure", "thyroid", "infections", "cough and cold", "stomach pain"],
-    session: { label: "morning", start: "09:00", end: "12:00", slotMinutes: 10, room: "2" },
   },
   {
     id: "doc-anil",
     name: "Dr. Anil Kale",
     department: "Ophthalmology",
     treats: ["cataract", "glaucoma", "eye infection", "blurred vision", "dry eyes", "spectacle check"],
-    session: { label: "afternoon", start: "14:00", end: "16:00", slotMinutes: 15, room: "6" },
   },
   {
     id: "doc-rahul",
     name: "Dr. Rahul Patil",
     department: "Dermatology",
     treats: ["acne", "eczema", "psoriasis", "skin allergy", "fungal infection", "hair loss"],
-    session: { label: "morning", start: "10:30", end: "12:30", slotMinutes: 15, room: "7" },
   },
 ];
-
-/** Dr. Anil Kale is on leave on the demo day. */
-export const DEMO_LEAVE: Record<string, "demo-day"> = { "doc-anil": "demo-day" };
-
-/** Dr. Rahul Patil is running late on the demo day, so his session moved an hour later. */
-export const DEMO_LATE: Record<string, { start: string; end: string; reason: string }> = {
-  "doc-rahul": { start: "11:30", end: "13:30", reason: "Doctor running late" },
-};
-
-export const DEMO_LAYOUTS: Record<string, SessionLayout> = {
-  "doc-meera": { blocks: [{ time: "11:10", reason: "Ward round" }], walkInTimes: ["10:50", "11:50", "12:20", "12:50"] },
-  "doc-sneha": { blocks: [{ time: "10:50", reason: "Ward round" }], walkInTimes: ["11:30", "11:50"] },
-  "doc-anil": { blocks: [], walkInTimes: ["15:45"] },
-  "doc-rahul": { blocks: [{ time: "12:30", reason: "Procedure" }], walkInTimes: ["13:15"] },
-};
 
 const patient = (
   id: string,
@@ -120,20 +100,20 @@ const PREVIOUS_DAY: Seed[] = [
   { doctorId: "doc-rahul", time: "10:30", patientId: "PN-20512", visitType: "new", bookedVia: "phone", reminder: "24h-2h-sent", status: "completed" },
   { doctorId: "doc-sneha", time: "09:20", hold: { name: "Ganesh More", mobile: "9822450016" }, visitType: "new", bookedVia: "phone", reminder: "24h-2h-sent", status: "no-show" },
   { doctorId: "doc-meera", time: "10:20", patientId: "PN-20288", visitType: "new", bookedVia: "wait-list", reminder: "confirmed-by-reply", status: "completed" },
-  { doctorId: "doc-anil", time: "14:00", patientId: "PN-20144", visitType: "new", bookedVia: "booking-link", reminder: "24h-sent", status: "no-show" },
+  { doctorId: "doc-anil", time: "17:00", patientId: "PN-20144", visitType: "new", bookedVia: "booking-link", reminder: "24h-sent", status: "no-show" },
   { doctorId: "doc-meera", time: "10:40", patientId: "PN-20205", visitType: "new", bookedVia: "desk", reminder: "24h-sent", status: "cancelled", cancelledBy: "desk", cancelReason: "Patient asked" },
-  { doctorId: "doc-anil", time: "14:15", patientId: "PN-20399", visitType: "follow-up", bookedVia: "desk", reminder: "24h-2h-sent", status: "completed" },
+  { doctorId: "doc-anil", time: "17:15", patientId: "PN-20399", visitType: "follow-up", bookedVia: "desk", reminder: "24h-2h-sent", status: "completed" },
 ];
 
 // the working day after the demo day: bookings made ahead
 const NEXT_DAY: Seed[] = [
-  { doctorId: "doc-anil", time: "14:00", patientId: "PN-20451", visitType: "new", bookedVia: "booking-link", reminder: "24h-sent", status: "booked" },
+  { doctorId: "doc-anil", time: "17:00", patientId: "PN-20451", visitType: "new", bookedVia: "booking-link", reminder: "24h-sent", status: "booked" },
   { doctorId: "doc-sneha", time: "09:10", patientId: "PN-20470", visitType: "new", bookedVia: "phone", reminder: "none", status: "booked" },
   { doctorId: "doc-meera", time: "10:10", hold: { name: "Pooja Iyer", mobile: "9867012245" }, visitType: "new", bookedVia: "phone", reminder: "none", status: "booked" },
   { doctorId: "doc-rahul", time: "10:30", patientId: "PN-20540", visitType: "follow-up", bookedVia: "desk", reminder: "24h-sent", status: "booked" },
   { doctorId: "doc-meera", time: "10:30", patientId: "PN-20610", visitType: "new", bookedVia: "wait-list", reminder: "24h-sent", status: "booked" },
   { doctorId: "doc-sneha", time: "09:30", patientId: "PN-20118", visitType: "new", bookedVia: "booking-link", reminder: "none", status: "cancelled", cancelledBy: "reply", cancelReason: "Patient replied to cancel" },
-  { doctorId: "doc-anil", time: "14:30", hold: { name: "Imran Khan", mobile: "9930887123" }, visitType: "new", bookedVia: "booking-link", reminder: "none", status: "booked" },
+  { doctorId: "doc-anil", time: "17:30", hold: { name: "Imran Khan", mobile: "9930887123" }, visitType: "new", bookedVia: "booking-link", reminder: "none", status: "booked" },
 ];
 
 const toAppointments = (seeds: Seed[], date: string, patients: Patient[], prefix: string): Appointment[] =>
