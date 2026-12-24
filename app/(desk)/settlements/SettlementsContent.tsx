@@ -10,6 +10,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Cookies from "js-cookie";
 import { SettledDataTable } from "@/components/SettledDataTable";
+import { announceAction } from "@/lib/notificationAlerts";
 
 export default function SettlementsContent() {
   const [loading, setLoading] = useState(false);
@@ -98,6 +99,7 @@ export default function SettlementsContent() {
     setOpenDeleteDialog(false);
     const res = await deleteClaims(selectedId);
     if (res?.status === 200) {
+      void announceAction("Claim deleted");
       fetchClaims();
     }
   };

@@ -25,6 +25,7 @@ import LoadingOverlay from "./LoadingOverlay";
 import { StatusType } from "@/types/claims";
 import { toast } from "sonner";
 import { DatePicker2 } from "./DatePicker2";
+import { announceAction } from "@/lib/notificationAlerts";
 interface CreateSettlementPopupProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -207,7 +208,7 @@ export default function CreateDischargePopup({
         await updateClaimStatusAfterModalSuccess(StatusType.DISCHARGE_INITIATED);
         onOpenChange(!open);
         fetchClaimsById();
-        toast.success("Updated Claim with Discharge!");
+        void announceAction("Updated Claim with Discharge!");
       }
     } catch (error) {
       toast.error("Failed to update claim with discharge!");

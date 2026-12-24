@@ -43,6 +43,8 @@ import { bulkDeleteFiles } from "@/services/files";
 import CreateEditUser from "@/components/CreateEditUser";
 import CreateUser from "@/components/CreateUser";
 import { DatePicker2 } from "./DatePicker2";
+import DoctorAutocomplete from "./DoctorAutocomplete";
+import PatientSearch from "./PatientSearch";
 import AiChatPanel from "@/components/claim-chat/AiChatPanel";
 import CapturedPanel from "@/components/claim-chat/CapturedPanel";
 import { useClaimChat } from "@/components/claim-chat/useClaimChat";
@@ -112,6 +114,7 @@ export default function CreateClaim({
   useEffect(() => {
     if (isEditMode && initialHospitalId && !selectedHospitalId) return; // wait for hospitalId in edit mode
       if (!debouncedSearchTerm && !selectedHospitalId) return; // ← add this line
+    if (aiEnabled) return; // the new form searches only when asked
 
     fetchPatients();
   }, [debouncedSearchTerm, selectedHospitalId]);
@@ -206,7 +209,8 @@ export default function CreateClaim({
       setLoading(true);
       const response = await createPatient(dataToSend);
       if (response.status == 201) {
-        fetchPatients();
+        if (aiEnabled) setPatients((prev) => [...prev, response.data]);
+        else fetchPatients();
         manualKeys.current.add("patientId");
         setClaimInputs((prev) => ({ ...prev, patientId: response?.data?.id }));
       }
@@ -349,6 +353,33 @@ export default function CreateClaim({
     </Select>
   );
 
+  const searchPatients = async (term: string) => {
+    const query: any = { sortOrder: "desc", search: term };
+    if (selectedHospitalId) query.hospitalId = selectedHospitalId;
+    const res = await getPatientsByDropdownParams(query);
+    if (res?.status != 200) throw new Error("Patient search failed");
+    return res.data;
+  };
+
+  const patientSearch = (
+    <PatientSearch
+      key={selectedHospitalId} // results belong to one hospital
+      id="claim-patient"
+      term={searchTerm}
+      onTermChange={setSearchTerm}
+      search={searchPatients}
+      selectedName={claimInputs.patientId ? patientLabel || "Selected patient" : ""}
+      onSelect={(patient) => {
+        setPatients((prev) => (prev.some((p) => p.id === patient.id) ? prev : [...prev, patient]));
+        handleSelectChange(patient.id, "patientId");
+        setSearchTerm("");
+      }}
+      onClear={() => handleSelectChange("", "patientId")}
+      onAddNew={() => setOpenPatientDialog(true)}
+      showHospital={isUserAdminOrSuperAdmin}
+    />
+  );
+
   const hospitalSelect = (
     <Select value={selectedHospitalId} onValueChange={handleHospitalChange}>
       <SelectTrigger id="claim-hospital" className="w-full bg-neutral-bg">
@@ -463,7 +494,7 @@ export default function CreateClaim({
               injectProps={false}
               error={requiredError("patient", "Select a patient")}
             >
-              {patientSelect}
+              {aiEnabled ? patientSearch : patientSelect}
             </Field>
             <Field
               label="Dr. name"
@@ -473,11 +504,12 @@ export default function CreateClaim({
               labelClassName={CAPS_LABEL}
               error={requiredError("doctor", "Enter the doctor's name")}
             >
-              <Input
+              <DoctorAutocomplete
                 className="bg-neutral-bg"
                 placeholder="Enter doctor name"
                 value={claimInputs.doctorName}
-                onChange={(e) => handleSelectChange(e.target.value, "doctorName")}
+                onChange={(value) => handleSelectChange(value, "doctorName")}
+                hospitalId={isUserAdminOrSuperAdmin ? selectedHospitalId : undefined}
               />
             </Field>
             <Field label="TPA name" id="claim-tpa" labelClassName={CAPS_LABEL} injectProps={false}>
@@ -511,7 +543,8 @@ export default function CreateClaim({
             </Field>
           </div>
 
-          {/* Optional description (hidden until asked for, or when the claim already has one) */}
+          {/* Description of an existing claim. The new form does not have it. */}
+          {!aiEnabled && (
           <div className="mt-5">
             {showDescription || claimInputs.description ? (
               <Field label="Description" id="claim-description" labelClassName={CAPS_LABEL}>
@@ -532,6 +565,7 @@ export default function CreateClaim({
               </button>
             )}
           </div>
+          )}
 
           <PatientFormDialog
             open={openPatientDialog}

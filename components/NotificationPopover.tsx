@@ -8,6 +8,7 @@ import { Bell, Folder } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { getNotificationsByParams, markAllRead } from "@/services/notification";
 import { format } from "date-fns";
+import { createAlertTracker, registerAlertRefresh, showAlerts } from "@/lib/notificationAlerts";
 
 // new notifications from other users show up without a reload; paused in hidden tabs
 export const NOTIFICATIONS_POLL_MS = 30_000;
@@ -19,6 +20,7 @@ export const NotificationPopover = () => {
   const [unReadCount, setUnReadCount] = useState<number>(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
+  const newAlerts = useRef(createAlertTracker());
   // Fetch notifications
   const getNotifications = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -27,6 +29,7 @@ export const NotificationPopover = () => {
       if (res?.status !== 200) return console.error("error notification read");
       setUnReadCount(res.data.total);
       setNotificationData(res.data.data);
+      showAlerts(newAlerts.current(res.data.data ?? []));
     } catch (err) {
       console.error("Failed to fetch notifications:", err);
     } finally {
@@ -36,6 +39,8 @@ export const NotificationPopover = () => {
 
   useEffect(() => {
     getNotifications();
+    // an action on any screen asks for the list at once
+    const unregister = registerAlertRefresh(() => getNotifications(true));
     const refresh = () => {
       if (document.visibilityState === "visible") getNotifications(true);
     };
@@ -43,6 +48,7 @@ export const NotificationPopover = () => {
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
     return () => {
+      unregister();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
@@ -168,8 +174,8 @@ export const NotificationPopover = () => {
                           <span>{item?.message?.charAt(0)}</span>
                         )}
                       </div>
-                      <div className="flex-1">
-                        <p className="text-sm font-normal text-gray-700">
+                      <div className="min-w-0 flex-1">
+                        <p className="whitespace-pre-wrap break-words text-sm font-normal text-gray-700">
                           {item.message}
                         </p>
                         <span className="text-xs text-gray-500">
@@ -188,8 +194,8 @@ export const NotificationPopover = () => {
                   .filter((elm) => elm.isRead)
                   .map((item) => (
                     <div key={item.id} className="flex gap-2 items-start px-4">
-                      <div className="flex-1 pb-4">
-                        <p className="text-sm text-gray-700">{item.message}</p>
+                      <div className="min-w-0 flex-1 pb-4">
+                        <p className="whitespace-pre-wrap break-words text-sm text-gray-700">{item.message}</p>
 
                         <span className="text-xs text-gray-500">
                           {format(new Date(item.createdAt), "dd/MM/yyyy")}

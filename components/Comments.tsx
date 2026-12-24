@@ -1,5 +1,6 @@
 "use client";
 import { chatMessages } from "@/constants/dummy";
+import { announceAction } from "@/lib/notificationAlerts";
 import { createComments, getComments } from "@/services/comments";
 import { CommentType, TComments, UserRole } from "@/types/comments";
 import Image from "next/image";
@@ -150,6 +151,7 @@ export default function Comments({
       if (createCommentsResponse.status === 201) {
         setCommentInput("");
         fetchComments();
+        void announceAction();
       }
     } catch (error) {
       console.error("comment Errpr", error);

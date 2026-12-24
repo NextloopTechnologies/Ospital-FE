@@ -23,6 +23,7 @@ import { ParamValue } from "next/dist/server/request/params";
 import LoadingOverlay from "./LoadingOverlay";
 import { StatusType } from "@/types/claims";
 import { toast } from "sonner";
+import { announceAction } from "@/lib/notificationAlerts";
 
 interface CreateSettlementPopupProps {
   open: boolean;
@@ -220,7 +221,7 @@ export default function CreateSettlementPopup({
         await updateClaimStatusAfterModalSuccess?.(StatusType.SETTLED);
         setModalProcessingStatus?.("");
         onOpenChange(!open);
-        toast.success("Updated Claim with Settlement!");
+        void announceAction("Updated Claim with Settlement!");
       }
     } catch (error) {
       toast.error("Failed to update claim with settlement!");

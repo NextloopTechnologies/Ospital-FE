@@ -33,6 +33,7 @@ import {
 import { StatusType } from "@/types/claims";
 import { toast } from "sonner";
 import EditClaimForm from "@/components/EditClaimForm";
+import { announceAction } from "@/lib/notificationAlerts";
 
 const allTabLabels = [
   "Details",
@@ -262,6 +263,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
         setFilteredStatusOptions(getStatusVisibility(status));
         setClaims((prev: any) => ({ ...prev, status }));
         setCommentLevelStatusUpdate(false) // once the status is update make it false
+        void announceAction("Claim status updated");
       }
 
       if (modalDependentStatus.includes(status)) {

@@ -1,5 +1,6 @@
 "use client";
 import { useHospital } from "@/components/shell/HospitalProvider";
+import { announceAction } from "@/lib/notificationAlerts";
 import { SearchInput } from "@/components/SearchInput";
 import Image from "next/image";
 import { Pencil, Trash2, Plus } from "lucide-react";
@@ -49,6 +50,7 @@ export default function Patients() {
     const res = await deletePatient(selectedId);
     if (res?.status == 200) {
       if (res?.status === 200) {
+    void announceAction("Patient deleted");
     // Remove the deleted patient from state
     setPatients((prevPatients) => prevPatients.filter((p) => p.id !== selectedId));
   }
@@ -78,6 +80,7 @@ export default function Patients() {
       );
 
       if (response?.status === 200) {
+        void announceAction("Patient updated");
         const updatedPatient = response.data;
 
         // Update local state for just that patient
@@ -105,6 +108,7 @@ export default function Patients() {
     try {
       setLoading(true);
       const response = await createPatient(dataToSend);
+      void announceAction("Patient added");
  
         setPage(1);
         fetchPatients(1, true);
