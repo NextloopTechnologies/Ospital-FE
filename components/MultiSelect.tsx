@@ -38,6 +38,10 @@ export function MultiSelect({
     : [selectedStatuses];
   const isAllSelected = isMulti && selectedArray.length === status.length;
 
+  const selectedNames = status.filter((s) => selectedArray.includes(s.key)).map((s) => s.name).join(", ");
+  // every name at once would not fit, so a full selection reads "All", like the Payer filter
+  const label = isAllSelected ? "Status: All" : selectedNames || "Select Status";
+
   const toggleAll = () => {
     if (isAllSelected) {
       setSelectedStatuses([]);
@@ -61,16 +65,14 @@ export function MultiSelect({
         <Button
           disabled={disable}
           variant="outline"
-          className={`w-fit max-w-[620px] justify-start bg-white rounded-md font-normal ${
+          className={`w-fit max-w-[280px] justify-start bg-white rounded-md font-normal ${
             disable ? "cursor-not-allowed" : "cursor-pointer"
           }`}
         >
-          {selectedArray.length > 0
-            ? status
-                .filter((s) => selectedArray.includes(s.key))
-                .map((s) => s.name)
-                .join(", ")
-            : "Select Status"}
+          {/* a long selection ends in "…" instead of spilling over the next filter */}
+          <span className="min-w-0 truncate" title={selectedNames || undefined}>
+            {label}
+          </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[220px]">

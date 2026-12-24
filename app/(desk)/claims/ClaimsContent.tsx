@@ -10,10 +10,12 @@ import type { ClaimsSummary } from "@/types/hospital";
 import { deleteClaims, getClaimsByParams } from "@/services/claims";
 import { format } from "date-fns";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { searchClaims } from "@/lib/claimSearch";
 import Cookies from "js-cookie";
 import { getUsersDropdown } from "@/services/users";
 import { getComments } from "@/services/comments";
+import { announceAction } from "@/lib/notificationAlerts";
 
 export default function ClaimsContent() {
   const [mounted, setMounted] = useState(false); // ✅ important
@@ -35,6 +37,11 @@ export default function ClaimsContent() {
     selectedDate: "",
     debouncedSearchTerm: "",
   });
+
+  // the term the rows on screen answer; `exact` is set only the first time a term is searched
+  const [searchResult, setSearchResult] = useState({ term: "", exact: null });
+  const searchedTerm = useRef("");
+  const latestRequest = useRef(0);
 
   const [users, setUsers] = useState([]);
   const [loggedInUserRole, setLoggedInUserRole] = useState<string | null>(null);
@@ -69,10 +76,13 @@ export default function ClaimsContent() {
   }, []);
 
   const getSearchData = (value, name) => {
-    setSearchData((prev) => ({ ...prev, [name]: value }));
+    // an unchanged value does not search again
+    setSearchData((prev) => (prev[name] === value ? prev : { ...prev, [name]: value }));
   };
 
   const fetchClaims = async () => {
+    const request = ++latestRequest.current;
+    const term = searchData.debouncedSearchTerm.trim();
     setLoading(true);
     try {
       const query: any = {
@@ -83,10 +93,10 @@ export default function ClaimsContent() {
         ...scopeParams, // follows the header hospital switcher
       };
 
-      if (searchData.debouncedSearchTerm) {
-      query.patientName = searchData.debouncedSearchTerm;
-      query.hospitalName = searchData.debouncedSearchTerm;
-      query.refNumber = searchData.debouncedSearchTerm;
+      if (term) {
+        query.patientName = term;
+        query.hospitalName = term;
+        query.refNumber = term;
       }
       if (searchData.insuranceCompany) query.insuranceCompany = searchData.insuranceCompany;
       if (searchData.selectedStatuses.length > 0) {
@@ -99,18 +109,21 @@ export default function ClaimsContent() {
         );
       }
 
-      const res = await getClaimsByParams(query);
-      if (res?.status === 200) {
-        setClaims(res.data.data);
-        setTotalItems(res.data.total ?? 0);
-        // setTotal(Math.ceil(res.data.total / pageSize));
-        setTotal(Math.max(1, Math.ceil(res.data.total / pageSize)));
-
+      const isNewTerm = term !== searchedTerm.current;
+      // a search filled in from the link (?patientName=) only filters; it never opens a claim by itself
+      const result = await searchClaims<any>(getClaimsByParams, query, isNewTerm && term !== patientNameFromQuery ? term : "");
+      if (request !== latestRequest.current) return; // a newer search answers instead
+      if (result) {
+        searchedTerm.current = term;
+        setClaims(result.rows);
+        setTotalItems(result.total);
+        setTotal(Math.max(1, Math.ceil(result.total / pageSize)));
+        setSearchResult({ term, exact: result.exact });
       }
     } catch (err) {
       console.error("Failed to fetch claims:", err);
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   };
 
@@ -181,7 +194,10 @@ export default function ClaimsContent() {
   const confirmDelete = async () => {
     setOpenDeleteDialog(false);
     const res = await deleteClaims(selectedId);
-    if (res?.status === 200) fetchClaims();
+    if (res?.status === 200) {
+      void announceAction("Claim deleted");
+      fetchClaims();
+    }
   };
 
   // ✅ CRITICAL: prevent hydration mismatch — keep the sidebar on screen meanwhile so the page doesn't blank out
@@ -209,6 +225,8 @@ export default function ClaimsContent() {
           setClaims={setClaims}
           users={users}
           commentsCountMap={commentsCountMap}
+          loading={loading}
+          searchResult={searchResult}
         />
 
         <DeletePopup

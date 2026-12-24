@@ -1,5 +1,6 @@
   "use client";
   import CreateUser from "@/components/CreateUser";
+  import { announceAction } from "@/lib/notificationAlerts";
   import { DataTable } from "@/components/DataTable";
   import { getClaims } from "@/services/claims";
   import { useEffect, useState } from "react";
@@ -99,6 +100,7 @@
       setOpenDeleteDialog(false);
       const res = await deleteUsers(selectedId);
       if (res?.status === 200) {
+        void announceAction("User deleted");
         fetchUsers();
       }
     };

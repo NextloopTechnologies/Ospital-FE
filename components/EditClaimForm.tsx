@@ -8,6 +8,7 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import CreateClaim from "@/components/CreateClaim";
 import { startOfTodayISO } from "@/lib/utils";
 import { CLAIM_DOC_TYPES, collectDocuments, groupDocuments, hasMissingRemarks } from "@/lib/claimDocuments";
+import { announceAction } from "@/lib/notificationAlerts";
 
 interface EditClaimFormProps {
   /** claim already loaded by the parent; when omitted the form loads it from the route's ref number */
@@ -106,7 +107,7 @@ export default function EditClaimForm({ claim, embedded = false, onSaved }: Edit
         setLoading(true);
         const res = await updateClaims(payload, id);
         if (res?.status == 200) {
-           toast.success("Claim updated successfully!");
+           void announceAction("Claim updated successfully!");
           setLoading(false);
           if (embedded) await onSaved?.();
           else router.push("/claims");

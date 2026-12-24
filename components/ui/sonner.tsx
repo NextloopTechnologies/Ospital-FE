@@ -8,6 +8,10 @@ import { Toaster as Sonner, ToasterProps } from "sonner"
 // sonner renders the list as an aria-live region, so messages are announced to screen readers.
 export const TOAST_CLASSES = {
   toast: "!rounded-lg !border !shadow-overlay !text-sm !font-medium",
+  // line breaks and blank lines are kept as sent, and long text wraps instead of being cut off
+  content: "min-w-0 flex-1",
+  title: "whitespace-pre-wrap [overflow-wrap:anywhere]",
+  description: "whitespace-pre-wrap [overflow-wrap:anywhere]",
   success: "!bg-success-bg !text-success-text !border-success",
   error: "!bg-critical-bg !text-critical-text !border-critical",
   warning: "!bg-warning-bg !text-warning-text !border-warning",

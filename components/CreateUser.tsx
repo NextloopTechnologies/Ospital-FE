@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from "react";
 import { bulkDeleteFiles, uploadFiles, DOCUMENT_FILE_ACCEPT } from "@/services/files";
 import { createUsers, getUsersDropdown, updateUser } from "@/services/users";
 import { toast } from "sonner";
+import { announceAction } from "@/lib/notificationAlerts";
 
 type BasePayload = {
   name: string;
@@ -207,13 +208,13 @@ export default function CreateUser({
         const res = await updateUser(payload, userData?.id);
         if (res?.status === 200) {
           setLoading(false);
-          toast.success("Updated Successfully");
+          void announceAction("Updated Successfully");
         }
       } else {
         const res = await createUsers(payload);
         if (res?.status === 201) {
           setLoading(false);
-          toast.success("Created Successfully");
+          void announceAction("Created Successfully");
           onSuccess?.(res.data);
         }
       }

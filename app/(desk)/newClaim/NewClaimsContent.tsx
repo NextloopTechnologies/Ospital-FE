@@ -32,6 +32,7 @@ import CreateClaim from "@/components/CreateClaim";
 import { startOfTodayISO } from "@/lib/utils";
 import { CLAIM_DOC_TYPES, collectDocuments } from "@/lib/claimDocuments";
 import { omitUiOnly } from "@/lib/claimDraft";
+import { announceAction } from "@/lib/notificationAlerts";
 
 export default function NewClaimsContent() {
   const [loading, setLoading] = useState(false);
@@ -84,7 +85,7 @@ const handleCreateClaim = async (value = null) => {
       const res = await createClaims({ ...payload, status: value });
 
       if (res?.status == 201) {
-        toast.success("Claim updated successfully!");
+        void announceAction("Claim updated successfully!");
         setLoading(false);
         router.push("/claims");
       }
@@ -92,7 +93,7 @@ const handleCreateClaim = async (value = null) => {
       const res = await createClaims(payload);
       if (res?.status == 201) {
         setLoading(false);
-        toast.success("Claim created  successfully!");
+        void announceAction("Claim created  successfully!");
         router.push("/claims");
       }
     }

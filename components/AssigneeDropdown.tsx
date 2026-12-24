@@ -9,6 +9,7 @@ import { updateClaimsAssignee } from "@/services/claims";
 // import { updateClaimAssignee } from "@/api/claims";
 // import { showSuccessToast, showErrorToast } from "@/lib/toastService";
 import { toast } from "sonner";
+import { announceAction } from "@/lib/notificationAlerts";
 
 const AssigneeDropdown = ({ claimId, currentAssignee, onUpdate, users }) => {
   const handleChange = async (value: string) => {
@@ -18,7 +19,7 @@ const AssigneeDropdown = ({ claimId, currentAssignee, onUpdate, users }) => {
 
       const res = await updateClaimsAssignee(claimId, { assignedTo: value });
       if (res.status === 200) {
-        toast.success("Assignee updated successfully!");
+        void announceAction("Assignee updated successfully!");
       }
     } catch (err) {
       toast.error("Failed to update assignee");

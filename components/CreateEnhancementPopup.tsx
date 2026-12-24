@@ -27,6 +27,7 @@ import LoadingOverlay from "./LoadingOverlay";
 import { createEnhancements, updateEnhancements } from "@/services/enhancement";
 import { StatusType } from "@/types/claims";
 import { toast } from "sonner";
+import { announceAction } from "@/lib/notificationAlerts";
 interface CreateEnhancementPopupProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -157,7 +158,7 @@ export default function CreateEnhancementPopup({
           onOpenChange(!open);
           fetchClaimsById();
           setSelectedEnhancement(null);
-          toast.success("Enhancement updated!");
+          void announceAction("Enhancement updated!");
         }
       } else {
         const res = await createEnhancements(payload);
@@ -167,7 +168,7 @@ export default function CreateEnhancementPopup({
           setSelectedEnhancement(null);
           onOpenChange(!open);
           fetchClaimsById();
-          toast.success("Enhancement created!");
+          void announceAction("Enhancement created!");
         }
       }
     } catch (error) {

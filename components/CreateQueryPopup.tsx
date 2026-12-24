@@ -28,6 +28,7 @@ import { createQuery, updateQuery } from "@/services/query";
 import { DialogClose } from "@radix-ui/react-dialog";
 import { StatusType } from "@/types/claims";
 import { toast } from "sonner";
+import { announceAction } from "@/lib/notificationAlerts";
 interface CreateEnhancementPopupProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -171,7 +172,7 @@ export default function CreateQueryPopup({
           await updateClaimStatusAfterModalSuccess(StatusType.QUERIED);
           onOpenChange(!open);
           setSelectedQuery(null);
-          toast.success("Query updated!");
+          void announceAction("Query updated!");
         }
       } else {
         const res = await createQuery(payload);
@@ -180,7 +181,7 @@ export default function CreateQueryPopup({
           setModalProcessingStatus?.("");
           onOpenChange(!open);
           setSelectedQuery(null);
-          toast.success("Query created!");
+          void announceAction("Query created!");
         }
       }
     } catch (error) {

@@ -27,7 +27,8 @@ import {
   EllipsisVertical,
   Download,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CLAIM_SEARCH_PLACEHOLDER, noClaimText } from "@/lib/claimSearch";
 import { MultiSelect } from "./MultiSelect";
 import Link from "next/link";
 import { INSURANCE_COMPANIES, statusOptions } from "@/constants/menu";
@@ -114,7 +115,12 @@ export function DataTable({
   commentsCountMap,
   totalItems,
   pageSize = 10,
+  loading = false,
+  searchResult,
 }: {
+  loading?: boolean;
+  /** the term the rows answer, and the claim whose number is exactly that term */
+  searchResult?: { term: string; exact: DATA | null };
   /** total number of claims, for the "Showing 1–8 of N" footer */
   totalItems?: number;
   pageSize?: number;
@@ -147,8 +153,9 @@ export function DataTable({
     if (row?.status !== StatusType.DRAFT) await eyeTap(roles, row?.id);
     router.push(`/newClaim/${row?.refNumber}`);
   };
-  const openClaimForView = async (row: any) => {
+  const openClaimForView = async (row: any, stillWanted: () => boolean = () => true) => {
     await eyeTap(roles, row?.id);
+    if (!stillWanted()) return;
     router.push(`/claims/${encodeURIComponent(row?.refNumber)}/detail`); // the Claim Detail page
   };
   const canViewClaim = (row: any) =>
@@ -336,6 +343,18 @@ export function DataTable({
     return () => clearTimeout(handler);
   }, [searchTerm]);
 
+  // an exact claim number opens its claim, unless the box has changed since it was searched
+  const typedTerm = useRef("");
+  typedTerm.current = searchTerm.trim();
+  useEffect(() => {
+    if (!searchResult?.exact) return;
+    const stillWanted = () => typedTerm.current === searchResult.term;
+    if (stillWanted()) openClaimForView(searchResult.exact, stillWanted);
+  }, [searchResult]);
+
+  // "not found" is said only for the answer to what is in the box now, never while a search is on its way
+  const notFound = !loading && !!searchResult?.term && searchResult.term === searchTerm.trim();
+
   const totalPages = Math.ceil(total);
 
   const thStyle = TH_STYLE;
@@ -348,7 +367,7 @@ export function DataTable({
           <SearchInput
             value={searchTerm}
             onChange={setSearchTerm}
-            placeholder="Search patient, claim ID or payer…"
+            placeholder={CLAIM_SEARCH_PLACEHOLDER}
           />
           <MultiSelect
             mode="multi"
@@ -545,9 +564,15 @@ export function DataTable({
           </tbody>
         </table>
         {data?.length == 0 && (
-          <div className="text-center w-full flex justify-center items-center py-16">
-            No record found
-          </div>
+          notFound ? (
+            <div role="status" className="w-full break-all px-6 py-16 text-center text-base font-bold text-foreground">
+              {noClaimText(searchResult!.term)}
+            </div>
+          ) : (
+            <div className="text-center w-full flex justify-center items-center py-16">
+              {loading ? "Searching…" : "No record found"}
+            </div>
+          )
         )}
       </div>
 
