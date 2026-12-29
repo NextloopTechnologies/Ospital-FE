@@ -28,7 +28,12 @@ export const isNavActive = (itemPath: string | undefined, pathname: string) => {
 };
 
 // Routes that are not in the menu but still need a header title.
-const EXTRA_TITLES: Record<string, string> = { "/newClaim": "New Claim", "/design-system": "Design system" };
+const EXTRA_TITLES: Record<string, string> = {
+  "/newClaim": "New Claim",
+  "/design-system": "Design system",
+  "/opd/check-in": "OPD / Check-in and bill",
+  "/opd/emergency-records": "OPD / Emergency records",
+};
 
 /** Sub-pages are titled "Parent / Child", e.g. "OPD / Appointments". */
 const withChildren = (menu: ShellNavItem[]): ShellNavItem[] =>

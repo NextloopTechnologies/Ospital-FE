@@ -38,6 +38,7 @@ export default function BookSlotDialog({
   date,
   initialDoctorId,
   initialTime,
+  initialPatient = null,
   version,
   onClose,
   onBooked,
@@ -47,6 +48,7 @@ export default function BookSlotDialog({
   date: string;
   initialDoctorId: string | null;
   initialTime?: string;
+  initialPatient?: Patient | null;
   version: number;
   onClose: () => void;
   onBooked: (message: string) => void;
@@ -57,7 +59,7 @@ export default function BookSlotDialog({
   );
   const [tab, setTab] = useState<Tab>("registered");
   const [step, setStep] = useState<"book" | "register">("book");
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [patient, setPatient] = useState<Patient | null>(initialPatient);
   const [hold, setHold] = useState({ name: "", mobile: "" }); // a new patient's name and mobile
   const [visitOverride, setVisitOverride] = useState<VisitType | null>(null);
   const [draft, setDraft] = useState<PatientRegistration>(); // the registration form, kept when going back

@@ -60,6 +60,8 @@ const wait = (ms: number, signal?: AbortSignal) =>
     );
   });
 
+export const mockWait = (signal?: AbortSignal) => wait(delayMs, signal);
+
 /** The working day (Monday to Saturday) `step` days from `date`, skipping Sundays. */
 function workingDay(date: string, step: 1 | -1) {
   const day = fromDateKey(date);
@@ -162,7 +164,7 @@ function firstError(errors: Record<string, string | undefined>) {
   if (message) throw new Error(message);
 }
 
-function createPatient(reg: PatientRegistration): Patient {
+export function createPatient(reg: PatientRegistration): Patient {
   firstError(validateRegistration(reg));
   const id = `PN-${30000 + patients.length + 1}`;
   const created: Patient = {
@@ -181,10 +183,18 @@ function createPatient(reg: PatientRegistration): Patient {
 
 const appointmentPatient = (p: Patient): Appointment["patient"] => ({ patientId: p.id, patientNumber: p.patientNumber, name: p.name, mobile: p.mobile });
 
-function registeredPatient(id: string): Patient {
+export function registeredPatient(id: string): Patient {
   const patient = patients.find((p) => p.id === id);
   if (!patient) throw new Error("This patient was not found.");
   return patient;
+}
+
+/** The patient's booked and arrived bookings today, earliest first. */
+export function bookingsToday(patientId: string): Appointment[] {
+  seed(today());
+  return appointments
+    .filter((a) => a.patient.patientId === patientId && a.date === today() && (a.status === "booked" || a.status === "arrived"))
+    .sort((a, b) => a.time.localeCompare(b.time));
 }
 
 /** A booking that still waits for its registration. */
