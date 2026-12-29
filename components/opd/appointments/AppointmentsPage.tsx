@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ActionDialog } from "@/components/ui/dialog";
 import { BOOKED_VIA_LABEL, defaultDoctorId, doctorsIn, formatDayTitle, nextForOffer, offerProblem, patientSubline, slotRange, summarizeSession, toDateKey } from "@/lib/appointments";
 import { appointmentsService } from "@/services/appointments";
-import type { Appointment, AppointmentFilters, Doctor, Slot, WaitListEntry } from "@/types/appointments";
+import { registrationService } from "@/services/registration";
+import type { Appointment, AppointmentFilters, Doctor, Patient, Slot, WaitListEntry } from "@/types/appointments";
 import AddToWaitListDialog from "./AddToWaitListDialog";
 import AppointmentListView, { ListFilters } from "./AppointmentListView";
 import { FORM_DIALOG, InfoNote, LoadError, Segmented } from "./AppointmentParts";
@@ -17,7 +19,7 @@ import DoctorSelector from "./DoctorSelector";
 import ReasonDialog from "./ReasonDialog";
 import RegisterPatientDialog from "./RegisterPatientDialog";
 import { RulesCard, SessionSummaryCard, WaitListCard } from "./SessionPanels";
-import { errorMessage, useAppointmentList, useDaySchedule, useDebounced, useDoctors, useOfferExpiry, useWaitList } from "./useAppointments";
+import { errorMessage, useAppointmentList, useDaySchedule, useDebounced, useDoctors, useLoad, useOfferExpiry, useWaitList } from "./useAppointments";
 
 type View = "day" | "list";
 
@@ -34,7 +36,7 @@ const NO_SLOTS: Slot[] = [];
 const NO_APPOINTMENTS: Appointment[] = [];
 
 type DialogState =
-  | { kind: "book" | "walk-in"; time?: string }
+  | { kind: "book" | "walk-in"; time?: string; patient?: Patient }
   | { kind: "check-in" | "move" | "cancel" | "update"; appointment: Appointment }
   | { kind: "wait-list" }
   | { kind: "offer"; time: string }
@@ -69,6 +71,17 @@ export default function AppointmentsPage() {
     const shown = doctorsIn(doctors.data, specialisation);
     if (!shown.some((d) => d.id === doctorId)) setDoctorId(defaultDoctorId(shown));
   }, [doctors.data, doctorId, specialisation]);
+
+  const router = useRouter();
+  const patientToBook = useSearchParams().get("patient");
+  const toBook = useLoad(patientToBook, (signal) => registrationService.getRecord(patientToBook!, { signal }));
+
+  useEffect(() => {
+    if (!patientToBook || !doctors.data || toBook.status === "loading") return;
+    if (toBook.status === "error") toast.error("The patient could not be loaded. Search for them in the booking form.");
+    setDialog({ kind: "book", patient: toBook.data ?? undefined });
+    router.replace("/opd/appointments");
+  }, [patientToBook, doctors.data, toBook.status, toBook.data, router]);
 
   const showDay = view === "day";
   const schedule = useDaySchedule(showDay && doctor?.session ? doctor.id : null, date, version);
@@ -256,6 +269,7 @@ export default function AppointmentsPage() {
           date={date}
           initialDoctorId={doctorId}
           initialTime={dialog.time}
+          initialPatient={dialog.patient}
           version={version}
           onClose={closeDialog}
           onBooked={changed}

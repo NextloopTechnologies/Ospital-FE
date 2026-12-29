@@ -12,7 +12,7 @@ const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortEr
  * Loads `key`'s data and loads again whenever the key changes. While a new key loads, the last data stays on screen
  * (status "loading") so the table does not jump. `key` stands for every input the loader reads.
  */
-function useLoad<T>(key: string | null, load: (signal: AbortSignal) => Promise<T>) {
+export function useLoad<T>(key: string | null, load: (signal: AbortSignal) => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
   const [status, setStatus] = useState<LoadStatus>("loading");
   const [attempt, setAttempt] = useState(0);
