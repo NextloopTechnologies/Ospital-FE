@@ -6,13 +6,11 @@ import type { RegistrationService } from "@/services/registration";
 import type { PatientRecord } from "@/types/registration";
 
 const details = buildRecordDetails();
-const arrived = new Set<string>();
 let queue = buildScanQueue();
 
-function recordOf(patientId: string): PatientRecord {
-  const bookings = bookingsToday(patientId);
-  const checkedIn = bookings.length > 0 ? bookings.every((a) => a.status === "arrived") : arrived.has(patientId);
-  return structuredClone({ ...registeredPatient(patientId), ...(details[patientId] ?? { payerCategory: null, allergies: null, lastVisit: null }), checkedIn });
+export function recordOf(patientId: string): PatientRecord {
+  const bookedDoctorId = bookingsToday(patientId)[0]?.doctorId ?? null;
+  return structuredClone({ ...registeredPatient(patientId), ...(details[patientId] ?? { payerCategory: null, allergies: null, lastVisit: null }), bookedDoctorId });
 }
 
 export const mockRegistrationService: RegistrationService = {
@@ -35,16 +33,6 @@ export const mockRegistrationService: RegistrationService = {
     details[created.id] = { payerCategory: patient.payerCategory, allergies: patient.noKnownAllergies ? "" : patient.allergies.trim(), lastVisit: null };
     queue = queue.filter((p) => p.id !== profileId);
     return recordOf(created.id);
-  },
-
-  async checkIn(patientId) {
-    await mockWait();
-    const { name, checkedIn } = recordOf(patientId);
-    if (checkedIn) throw new Error(`${name} is already checked in.`);
-    const booking = bookingsToday(patientId).find((a) => a.status === "booked");
-    if (booking) booking.status = "arrived";
-    arrived.add(patientId);
-    return recordOf(patientId);
   },
 
   async getScanQueue(options) {

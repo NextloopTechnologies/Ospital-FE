@@ -1,5 +1,5 @@
 // Mock data and form options for OPD Registration.
-import { GENDER_LABEL, PAYER_LABEL } from "@/lib/appointments";
+import { GENDER_LABEL, PAYER_LABEL, toDateKey } from "@/lib/appointments";
 import type { PayerCategory } from "@/types/appointments";
 import type { DeskTask, EmergencyRecord, Language, PatientRecord, ScanProfile } from "@/types/registration";
 
@@ -46,6 +46,8 @@ export const buildRecordDetails = (): Record<string, RecordDetails> => ({
   "PN-20610": details("cash", "", null),
   "PN-20288": details("corporate", "", null),
   "PN-20011": details("government", "", "2026-12-15"),
+  "PN-20460": details("cash", "Penicillin", toDateKey(new Date(minutesFromNow(-5 * 24 * 60)))),
+  "PN-17702": details("cash", "", null),
   "PN-20102": details("cash", "", null),
   "PN-19830": details("insurance", "Penicillin", "2026-11-23"),
   "PN-20205": details("cash", "", null),

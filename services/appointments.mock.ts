@@ -92,7 +92,7 @@ const doctorsOn = (date: string): Doctor[] =>
     return { ...d, session: { ...d.session, start, end, moved: { fromStart: d.session.start, fromEnd: d.session.end, reason } } };
   });
 
-function doctorOn(doctorId: string, date: string): Doctor {
+export function doctorOn(doctorId: string, date: string): Doctor {
   const doctor = doctorsOn(date).find((d) => d.id === doctorId);
   if (!doctor) throw new Error("This doctor was not found.");
   return doctor;
@@ -253,7 +253,7 @@ export const mockAppointmentsService: AppointmentsService = {
     await wait(delayMs, options?.signal);
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    const digits = /[a-z]/.test(q) ? "" : q.replace(/\D/g, ""); // "PN-20118" is a patient number, not part of a mobile
+    const digits = /[a-z]/.test(q) ? "" : normalizeMobile(q); // "PN-20118" is a patient number, not part of a mobile
     return structuredClone(
       patients
         .filter(

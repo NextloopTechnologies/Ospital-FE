@@ -31,7 +31,6 @@ export const isNavActive = (itemPath: string | undefined, pathname: string) => {
 const EXTRA_TITLES: Record<string, string> = {
   "/newClaim": "New Claim",
   "/design-system": "Design system",
-  "/opd/check-in": "OPD / Check-in and bill",
   "/opd/emergency-records": "OPD / Emergency records",
 };
 

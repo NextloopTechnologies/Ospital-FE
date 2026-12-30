@@ -16,7 +16,7 @@ export type PatientRecord = Patient & {
   payerCategory: PayerCategory | null;
   allergies: string | null;
   lastVisit: string | null;
-  checkedIn: boolean;
+  bookedDoctorId: string | null;
 };
 
 /** A profile sent by a patient who scanned the counter QR; it becomes a patient only when a clerk saves it. */
