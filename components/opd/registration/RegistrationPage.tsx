@@ -9,7 +9,6 @@ import { fromSearch } from "@/lib/registration";
 import { registrationService } from "@/services/registration";
 import type { Patient } from "@/types/appointments";
 import type { NewPatient, PatientRecord, ScanProfile } from "@/types/registration";
-import { checkInPatient } from "./checkInPatient";
 import { DeskTasksCard, ScanQueueCard } from "./DeskPanels";
 import FindPatient from "./FindPatient";
 import PatientRecordCard from "./PatientRecordCard";
@@ -34,22 +33,18 @@ export default function RegistrationPage() {
     if (profileId) setQueueVersion((v) => v + 1);
   };
 
-  const openCheckIn = async (patient: Pick<Patient, "id" | "name">) => {
-    showRecord(patient.id, await checkInPatient(patient));
-    router.push(`/opd/check-in/${patient.id}`);
-  };
-
   const register = async (patient: NewPatient, andCheckIn: boolean) => {
     const record = await registrationService.register(patient, profileId);
-    if (!andCheckIn) return showRecord(record.id, record, true);
+    showRecord(record.id, record, true);
+    if (!andCheckIn) return;
     toast.success(`Registered. ${record.name} now has patient number ${record.patientNumber}.`);
-    await openCheckIn(record);
+    router.push(`/opd/check-in?patient=${record.id}`);
   };
 
   const pickExisting = async (patient: Patient, andCheckIn: boolean) => {
     if (profileId) await registrationService.removeProfile(profileId);
-    if (andCheckIn) await openCheckIn(patient);
-    else showRecord(patient.id, null);
+    showRecord(patient.id, null);
+    if (andCheckIn) router.push(`/opd/check-in?patient=${patient.id}`);
   };
 
   const confirm = ({ id, name, age, sex, mobile }: ScanProfile, checkMatch = true) =>

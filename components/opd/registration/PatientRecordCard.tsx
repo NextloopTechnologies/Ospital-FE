@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoadError } from "@/components/opd/appointments/AppointmentParts";
 import { useLoad } from "@/components/opd/appointments/useAppointments";
@@ -10,7 +9,6 @@ import { formatDayTitle, formatMobile } from "@/lib/appointments";
 import { GENDER_LABEL, PAYER_LABEL } from "@/mocks/registration";
 import { registrationService } from "@/services/registration";
 import type { PatientRecord } from "@/types/registration";
-import { checkInPatient } from "./checkInPatient";
 import SectionCard from "./SectionCard";
 
 const NOT_RECORDED = "Not recorded";
@@ -24,35 +22,22 @@ const facts = (record: PatientRecord) => [
   { label: "Last visit", value: record.lastVisit ? formatDayTitle(record.lastVisit) : "None yet" },
 ];
 
-export default function PatientRecordCard({ patientId, initial = null, justRegistered = false, isCheckInPage = false }: {
+export default function PatientRecordCard({ patientId, initial = null, justRegistered = false }: {
   patientId: string;
   initial?: PatientRecord | null;
   justRegistered?: boolean;
-  isCheckInPage?: boolean;
 }) {
   const router = useRouter();
-  const [saved, setSaved] = useState(initial);
-  const { data, status, reload } = useLoad(saved ? null : patientId, (signal) => registrationService.getRecord(patientId, { signal }));
-  const [checkingIn, setCheckingIn] = useState(false);
-  const record = saved ?? data;
+  const { data, status, reload } = useLoad(initial ? null : patientId, (signal) => registrationService.getRecord(patientId, { signal }));
+  const record = initial ?? data;
 
   if (!record && status === "error") return <LoadError message="The patient record could not be loaded." onRetry={reload} />;
   if (!record) return <div role="status" aria-label="Loading the patient record" className="h-48 animate-pulse rounded-xl bg-muted" />;
-
-  const isDone = isCheckInPage && record.checkedIn;
-
-  const checkIn = async () => {
-    setCheckingIn(true);
-    if (!record.checkedIn) setSaved((await checkInPatient(record)) ?? record);
-    setCheckingIn(false);
-    if (!isCheckInPage) router.push(`/opd/check-in/${record.id}`);
-  };
 
   return (
     <SectionCard
       id="record-title"
       title="Patient record"
-      busy={checkingIn}
       action={<StatusChip tone="info" showIcon={false} label={record.patientNumber} className="bg-accent text-primary" />}
       banner={
         justRegistered && (
@@ -71,9 +56,7 @@ export default function PatientRecordCard({ patientId, initial = null, justRegis
         ))}
       </dl>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button onClick={checkIn} loading={checkingIn} disabled={isDone}>
-          {isDone ? "Checked in" : "Check in"}
-        </Button>
+        <Button onClick={() => router.push(`/opd/check-in?patient=${record.id}`)}>Check in</Button>
         <Button variant="outline" onClick={() => router.push(`/opd/appointments?patient=${record.id}`)}>
           Book an appointment
         </Button>

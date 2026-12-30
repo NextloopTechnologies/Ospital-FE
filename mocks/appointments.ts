@@ -72,6 +72,8 @@ export const buildDemoPatients = (): Patient[] => [
   patient("PN-20610", "Sunanda Jadhav", 44, "female", "9890122710"),
   patient("PN-20288", "Rahul Shinde", 36, "male", "9822055019"),
   patient("PN-20011", "Mohan Chavan", 67, "male", "9822310045", ["doc-sneha"]),
+  patient("PN-20460", "Ganesh More", 55, "male", "9850022314", ["doc-meera"]),
+  patient("PN-17702", "Ganesh S. More", 55, "male", "9850022314"),
   patient("PN-20102", "Seema Kulkarni", 51, "female", "9850441290"),
   patient("PN-19830", "Anil Deshmukh", 48, "male", "9763018822", ["doc-sneha"]),
   patient("PN-20205", "Priya Nair", 31, "female", "9920045671"),
