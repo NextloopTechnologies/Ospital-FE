@@ -12,7 +12,7 @@ export interface BillingService {
   getBills(options?: AppointmentsOptions): Promise<Bill[]>;
   takePayment(billId: string, mode: PaymentMode): Promise<Bill>;
   finaliseBill(billId: string): Promise<Bill>;
-  askRefund(billId: string, receiptId: string, reason: string): Promise<Refund>;
+  askRefund(billId: string, receiptId: string, amount: number, reason: string): Promise<Refund>;
   getRefunds(options?: AppointmentsOptions): Promise<Refund[]>;
   decideRefund(refundId: string, decision: "approved" | "rejected"): Promise<Refund>;
   getShift(options?: AppointmentsOptions): Promise<Shift>;

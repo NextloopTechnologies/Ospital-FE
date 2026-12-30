@@ -14,7 +14,7 @@ export type VisitFee = {
 /** Payments and waivers are negative, so the lines add up to the amount due. */
 export type BillLine = { id: string; label: string; source: string; auto?: boolean; amount: number };
 
-export type Receipt = { id: string; mode: PaymentMode; amount: number; refund?: "waiting" | "approved" };
+export type Receipt = { id: string; mode: PaymentMode; amount: number; refunded?: number; refundWaiting?: boolean };
 
 export type Bill = {
   id: string;
@@ -52,6 +52,7 @@ export type Refund = {
   reason: string;
   askedBy: string;
   status: "waiting" | "approved" | "rejected";
+  decidedOn?: string;
 };
 
 export type Shift = {

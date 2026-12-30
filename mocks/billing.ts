@@ -9,6 +9,8 @@ export const FOLLOW_UP_DAYS = 7;
 
 export const CLERK = "Ravi S.";
 
+export const REFUND_APPROVER_ROLES = ["HOSPITAL_MANAGER", "ADMIN", "SUPER_ADMIN"];
+
 type FeeByVisit = Record<VisitType, number>;
 
 const fees = (newFee: number, followUp: number): FeeByVisit => ({ new: newFee, "follow-up": followUp });
@@ -70,7 +72,7 @@ export const buildDemoBills = (): Bill[] => [
       { id: "1", label: "Consultation, Dr. Meera Joshi (new)", source: "Check-in", amount: 500 },
       { id: "2", label: "Paid Cash · receipt R-22860", source: "Payment", amount: -500 },
     ],
-    receipts: [{ id: "R-22860", mode: "cash", amount: 500, refund: "waiting" }],
+    receipts: [{ id: "R-22860", mode: "cash", amount: 500, refundWaiting: true }],
   },
   {
     id: "B-OPD-04503",
@@ -83,7 +85,7 @@ export const buildDemoBills = (): Bill[] => [
       { id: "1", label: "Consultation, Dr. Rahul Patil (new)", source: "Check-in", amount: 600 },
       { id: "2", label: "Paid Card · receipt R-22855", source: "Payment", amount: -600 },
     ],
-    receipts: [{ id: "R-22855", mode: "card", amount: 600, refund: "waiting" }],
+    receipts: [{ id: "R-22855", mode: "card", amount: 600, refundWaiting: true }],
   },
 ];
 

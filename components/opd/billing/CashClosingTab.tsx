@@ -10,7 +10,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDayTitle } from "@/lib/appointments";
-import { cashExpected, signedRs, varianceText } from "@/lib/billing";
+import { cashExpected, signedRs, varianceStatus } from "@/lib/billing";
 import { formatRs } from "@/lib/format";
 import { billingService } from "@/services/billing";
 import type { Shift } from "@/types/billing";
@@ -22,6 +22,13 @@ const rows = ({ received, cashRefunds }: Shift) => [
   { label: "UPI", amount: received.upi },
   { label: "Refunds paid in cash", amount: -cashRefunds },
 ];
+
+const Variance = ({ amount }: { amount: number }) => (
+  <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+    <StatusChip showIcon={false} {...varianceStatus(amount)} />
+    {formatRs(Math.abs(amount))}
+  </span>
+);
 
 export default function CashClosingTab({ version, onChanged }: { version: number; onChanged: () => void }) {
   const { data: shift, status, reload } = useLoad(`shift|${version}`, (signal) => billingService.getShift({ signal }));
@@ -78,10 +85,18 @@ export default function CashClosingTab({ version, onChanged }: { version: number
             <dd>{formatRs(expected)}</dd>
           </div>
           {closed && (
-            <div className="flex justify-between gap-3 py-2.5 font-semibold">
-              <dt>Cash counted</dt>
-              <dd>{formatRs(closed.counted)}</dd>
-            </div>
+            <>
+              <div className="flex justify-between gap-3 py-2.5 font-semibold">
+                <dt>Cash counted</dt>
+                <dd>{formatRs(closed.counted)}</dd>
+              </div>
+              <div className="flex justify-between gap-3 py-2.5 font-semibold">
+                <dt>Variance</dt>
+                <dd>
+                  <Variance amount={closed.counted - expected} />
+                </dd>
+              </div>
+            </>
           )}
         </dl>
         {closed ? (
@@ -107,10 +122,10 @@ export default function CashClosingTab({ version, onChanged }: { version: number
                 }}
               />
             </Field>
-            <p role="status" className="text-xs text-muted-foreground">
-              {variance === null ? "Enter the counted cash to see the variance." : varianceText(variance)}
-            </p>
-            <Field label="Note" id="cash-note" labelClassName={LABEL_CLASS} error={errors.note}>
+            <div role="status" className="text-xs text-muted-foreground">
+              {variance === null ? "Enter the counted cash to see the variance." : <Variance amount={variance} />}
+            </div>
+            <Field label="Note" id="cash-note" required={!!variance} requiredMark="asterisk" labelClassName={LABEL_CLASS} error={errors.note}>
               <Input
                 value={note}
                 maxLength={200}

@@ -1,5 +1,5 @@
 // Mock billing service, kept in memory; patients and bookings come from the other OPD mock services.
-import { amountDue, cashExpected, hasWaitingRefund } from "@/lib/billing";
+import { amountDue, cashExpected, hasWaitingRefund, refundableAmount } from "@/lib/billing";
 import { fromDateKey, toDateKey } from "@/lib/appointments";
 import {
   CLERK,
@@ -132,21 +132,22 @@ export const mockBillingService: BillingService = {
     return structuredClone(bill);
   },
 
-  async askRefund(billId, receiptId, reason) {
+  async askRefund(billId, receiptId, amount, reason) {
     await mockWait();
     const bill = openBill(billId);
     const receipt = bill.receipts.find((r) => r.id === receiptId);
     if (!receipt) throw new Error("This receipt was not found.");
-    if (receipt.refund) throw new Error("A refund was already asked for on this receipt.");
+    if (receipt.refundWaiting) throw new Error("A refund on this receipt is waiting for approval.");
+    if (!(amount > 0 && amount <= refundableAmount(receipt))) throw new Error("The amount is more than can be refunded on this receipt.");
     if (!reason.trim()) throw new Error("Enter the reason for the refund.");
-    receipt.refund = "waiting";
+    receipt.refundWaiting = true;
     const refund = {
       id: `refund-${refunds.length + 1}`,
       billId,
       receiptId,
       patientName: bill.patientName,
       mode: receipt.mode,
-      amount: receipt.amount,
+      amount,
       reason: reason.trim(),
       askedBy: CLERK,
       status: "waiting" as const,
@@ -168,11 +169,10 @@ export const mockBillingService: BillingService = {
     const bill = billOf(billId);
     const receipt = bill.receipts.find((r) => r.id === receiptId)!;
     refund.status = decision;
-    if (decision === "rejected") {
-      delete receipt.refund;
-      return structuredClone(refund);
-    }
-    receipt.refund = "approved";
+    refund.decidedOn = today();
+    receipt.refundWaiting = false;
+    if (decision === "rejected") return structuredClone(refund);
+    receipt.refunded = (receipt.refunded ?? 0) + amount;
     addLine(bill, { label: `Charge reversed · ${reason}`, source: "Refund", amount: -amount });
     addLine(bill, { label: `Refund paid ${PAYMENT_MODE_LABEL[mode]} · receipt ${receiptId}`, source: "Refund", amount });
     if (mode === "cash") shift.cashRefunds += amount;
